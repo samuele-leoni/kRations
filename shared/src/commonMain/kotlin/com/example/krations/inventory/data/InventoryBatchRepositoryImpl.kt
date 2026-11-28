@@ -73,6 +73,7 @@ class InventoryBatchRepositoryImpl(
                 name = name,
                 description = null,
                 iconName = null,
+                unit = productUnit.trim().ifEmpty { "unit" },
                 createdAt = timestamp,
                 updatedAt = timestamp,
                 deletedAt = null,
