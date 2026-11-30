@@ -42,27 +42,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Add
-import com.composables.icons.materialsymbols.rounded.Arrow_back
-import com.composables.icons.materialsymbols.rounded.Arrow_drop_down
-import com.composables.icons.materialsymbols.rounded.Delete
 import com.composables.icons.materialsymbols.rounded.Remove
+import com.example.krations.alerts.domain.ExpirationRules
+import com.example.krations.core.navigation.ui.DetailScaffold
 import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.core.ui.utils.toTwoDecimals
 import com.example.krations.inventory.domain.model.Category
-import com.example.krations.core.navigation.ui.DetailScaffold
 import com.example.krations.inventory.ui.common.EditField
 import com.example.krations.inventory.ui.common.EditHeader
 import com.example.krations.inventory.ui.common.EditablePillValue
 import com.example.krations.inventory.ui.common.Pill
 import com.example.krations.inventory.ui.common.SelectPill
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock.System.now
 
 @Composable
 @Preview(name = "Product edit", showBackground = true)
@@ -123,7 +125,8 @@ fun ProductEditContent(
 
             EditField(label = "Category") {
                 SelectPill(
-                    text = uiState.categories.find { it.id == uiState.categoryId }?.name ?: "No category",
+                    text = uiState.categories.find { it.id == uiState.categoryId }?.name
+                        ?: "No category",
                     onClick = { openedPicker = CATEGORY_PICKER },
                 )
             }
@@ -135,7 +138,10 @@ fun ProductEditContent(
             MinimumStockField(value = uiState.minQuantity, onValueChange = onMinQuantityChange)
 
             EditField(label = "Expiry Alert Days") {
-                StepperPill(value = uiState.expiryAlertDays, onValueChange = onExpiryAlertDaysChange)
+                StepperPill(
+                    value = uiState.expiryAlertDays,
+                    onValueChange = onExpiryAlertDaysChange
+                )
             }
 
             BatchesSection(
@@ -278,6 +284,7 @@ private fun BatchesSection(
     onQuantityChange: (Int, Int) -> Unit,
     onExpirationClick: (Int) -> Unit,
 ) {
+    val today = remember { now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
     Text(
         text = "Batches",
         style = MaterialTheme.typography.titleMedium,
@@ -288,6 +295,13 @@ private fun BatchesSection(
     )
 
     batches.forEachIndexed { index, batch ->
+        val expired = batch.expirationDate?.let {
+            ExpirationRules.isExpired(
+                LocalDate.parse(it),
+                today
+            )
+        } == true
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -303,6 +317,8 @@ private fun BatchesSection(
             Text(
                 text = batch.expirationDate.formatExpirationLabel(),
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (expired) FontWeight.Bold else FontWeight.Normal,
+                color = if (expired) MaterialTheme.colorScheme.error else Color.Unspecified,
                 modifier = Modifier
                     .weight(1f)
                     .clickable { onExpirationClick(index) },
