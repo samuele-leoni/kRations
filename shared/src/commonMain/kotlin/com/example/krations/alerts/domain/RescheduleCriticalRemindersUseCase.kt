@@ -20,7 +20,7 @@ class RescheduleCriticalRemindersUseCase(private val notifier: CriticalNotifier)
         items: List<CriticalItem>,
         now: LocalDateTime,
     ) {
-        val reminderDate = (Clock.System.now() + 1.minutes).toLocalDateTime(TimeZone.currentSystemDefault())
+        val reminderDate = LowStockRules.reminderDate(now)
         notifier.cancel()
         items.takeIf { it.isNotEmpty() }?.let { notifier.schedule(it, reminderDate) }
     }
