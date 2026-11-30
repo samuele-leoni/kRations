@@ -17,7 +17,6 @@ class AlarmeeExpirationNotifier(
     override fun schedule(item: ExpiringItem, expirationReminderDate: LocalDateTime) {
         alarmeeService.local.schedule(
             alarmee = Alarmee(
-                // TODO understand whether to use the batchId or something else
                 uuid = item.batchId,
                 notificationTitle = "Expiring soon",
                 notificationBody = "${item.productName} expires on ${item.expirationDate}",
