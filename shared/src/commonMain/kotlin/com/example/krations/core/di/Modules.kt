@@ -3,14 +3,19 @@ package com.example.krations.core.di
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.example.krations.AuthViewModel
+import com.example.krations.alerts.data.AlarmeeCriticalNotifier
 import com.example.krations.alerts.data.AlarmeeExpirationNotifier
 import com.example.krations.alerts.data.AlarmeeLowStockNotifier
+import com.example.krations.alerts.data.CriticalItemsRepositoryImpl
 import com.example.krations.alerts.data.ExpiringItemsRepositoryImpl
 import com.example.krations.alerts.data.ProductLowStockItemsRepository
+import com.example.krations.alerts.domain.CriticalItemsRepository
+import com.example.krations.alerts.domain.CriticalNotifier
 import com.example.krations.alerts.domain.ExpirationNotifier
 import com.example.krations.alerts.domain.ExpiringItemsRepository
 import com.example.krations.alerts.domain.LowStockItemsRepository
 import com.example.krations.alerts.domain.LowStockNotifier
+import com.example.krations.alerts.domain.RescheduleCriticalRemindersUseCase
 import com.example.krations.alerts.domain.RescheduleExpirationRemindersUseCase
 import com.example.krations.alerts.domain.RescheduleLowStockRemindersUseCase
 import com.example.krations.core.config.BuildKonfig
@@ -81,6 +86,9 @@ val alertsModule = module {
     single<LowStockItemsRepository> { ProductLowStockItemsRepository(get()) }
     single<LowStockNotifier> { AlarmeeLowStockNotifier(get()) }
     factoryOf(::RescheduleLowStockRemindersUseCase)
+    single<CriticalItemsRepository> { CriticalItemsRepositoryImpl(get(), get()) }
+    single<CriticalNotifier> { AlarmeeCriticalNotifier(get()) }
+    factoryOf(::RescheduleCriticalRemindersUseCase)
 }
 
 // Platform specific dependencies

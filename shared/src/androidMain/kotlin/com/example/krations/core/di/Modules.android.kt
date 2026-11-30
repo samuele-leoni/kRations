@@ -3,6 +3,7 @@ package com.example.krations.core.di
 import android.app.NotificationManager
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import com.example.krations.alerts.domain.CRITICAL_CHANNEL_ID
 import com.example.krations.alerts.domain.EXPIRATION_CHANNEL_ID
 import com.example.krations.alerts.domain.LOW_STOCK_CHANNEL_ID
 import com.example.krations.core.database.AppDatabase
@@ -36,6 +37,11 @@ actual val platformModule: Module = module {
                     id = LOW_STOCK_CHANNEL_ID,
                     name = "Low stock reminders",
                     importance = NotificationManager.IMPORTANCE_DEFAULT,
+                ),
+                AlarmeeNotificationChannel(
+                    id = CRITICAL_CHANNEL_ID,
+                    name = "Critical reminders",
+                    importance = NotificationManager.IMPORTANCE_HIGH,
                 ),
             ),
         )
