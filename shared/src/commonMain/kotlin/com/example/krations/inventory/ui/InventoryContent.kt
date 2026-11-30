@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
@@ -42,6 +43,7 @@ import com.composables.icons.materialsymbols.rounded.Check
 import com.composables.icons.materialsymbols.rounded.Close
 import com.composables.icons.materialsymbols.rounded.Inventory_2
 import com.composables.icons.materialsymbols.rounded.Search
+import com.example.krations.core.ui.theme.WarningColor
 import com.example.krations.inventory.domain.model.Category
 import com.example.krations.inventory.domain.model.StockStatus
 import com.example.krations.inventory.domain.model.stockStatus
@@ -92,7 +94,13 @@ fun InventoryContent(
                     contentPadding = PaddingValues(bottom = 88.dp),
                 ) {
                     items(uiState.products, key = { product -> product.id }) { product ->
-                        ProductCard(product = product, onClick = { onEditProduct(product.id) })
+                        ProductCard(
+                            product = product,
+                            expiredQuantity = uiState.expiredQuantities[product.id] ?: 0.0,
+                            onClick = {
+                                onEditProduct(product.id)
+                            }
+                        )
                     }
                 }
             }
@@ -176,7 +184,12 @@ private fun CategoryChipsRow(
         FilterChip(
             selected = false,
             onClick = onManageCategories,
-            leadingIcon = { Icon(MaterialSymbols.Rounded.Add, contentDescription = "Manage categories") },
+            leadingIcon = {
+                Icon(
+                    MaterialSymbols.Rounded.Add,
+                    contentDescription = "Manage categories"
+                )
+            },
             label = { Text("Category") },
             shape = CircleShape,
             colors = FilterChipDefaults.filterChipColors(
@@ -188,7 +201,7 @@ private fun CategoryChipsRow(
 }
 
 @Composable
-private fun ProductCard(product: Product, onClick: () -> Unit) {
+private fun ProductCard(product: Product, expiredQuantity: Double, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -213,7 +226,12 @@ private fun ProductCard(product: Product, onClick: () -> Unit) {
                 Text(
                     text = "(${product.stock.formatQuantity()} ${product.unit})",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (expiredQuantity > 0.0) FontWeight.Bold else FontWeight.Normal,
+                    color = when {
+                        expiredQuantity <= 0.0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                        expiredQuantity >= product.stock -> MaterialTheme.colorScheme.error
+                        else -> WarningColor
+                    },
                 )
             }
             StockStatusIndicator(status = product.stockStatus())
@@ -301,8 +319,24 @@ private fun PreviewInventory(products: List<Product>, query: String) {
 }
 
 private fun previewProducts(): List<Product> = listOf(
-    previewProduct("1", "Milk", "Liters", stock = 5.0, iconName = "kitchen", minQuantity = 2.0, categoryId = "cat-2"),
-    previewProduct("2", "Aspirin", "pills", stock = 0.0, iconName = "pill", minQuantity = 10.0, categoryId = "cat-3"),
+    previewProduct(
+        "1",
+        "Milk",
+        "Liters",
+        stock = 5.0,
+        iconName = "kitchen",
+        minQuantity = 2.0,
+        categoryId = "cat-2"
+    ),
+    previewProduct(
+        "2",
+        "Aspirin",
+        "pills",
+        stock = 0.0,
+        iconName = "pill",
+        minQuantity = 10.0,
+        categoryId = "cat-3"
+    ),
     previewProduct(
         "3",
         "Dish Soap",
