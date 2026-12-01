@@ -2,6 +2,7 @@ package com.example.krations.shoppinglist.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.krations.alerts.domain.ShoppingReminderNotifier
 import com.example.krations.shoppinglist.domain.SetItemPurchasedUseCase
 import com.example.krations.shoppinglist.domain.ShoppingListRepository
 import com.example.krations.shoppinglist.domain.model.ShoppingListItem
@@ -14,10 +15,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDateTime
 
 class ShoppingListViewModel(
     private val repository: ShoppingListRepository,
-    private val setItemPurchasedUseCase: SetItemPurchasedUseCase
+    private val setItemPurchasedUseCase: SetItemPurchasedUseCase,
+    private val shoppingReminderNotifier: ShoppingReminderNotifier,
 ) : ViewModel() {
     private val selectedTab = MutableStateFlow(ShoppingListTab.ToBuy)
     private val searchQuery = MutableStateFlow("")
@@ -96,5 +99,15 @@ class ShoppingListViewModel(
                 .filter { !it.isPurchased }
                 .forEach { setItemPurchasedUseCase(it, it.quantityNeeded, null) }
         }
+    }
+
+    /**
+     * schedules the shopping reminder, replacing the previous one
+     * @param itemNames the names of the items to buy
+     * @param reminderDate the date of the reminder
+     */
+    fun setReminder(itemNames: List<String>, reminderDate: LocalDateTime) {
+        shoppingReminderNotifier.cancel()
+        shoppingReminderNotifier.schedule(itemNames, reminderDate)
     }
 }
