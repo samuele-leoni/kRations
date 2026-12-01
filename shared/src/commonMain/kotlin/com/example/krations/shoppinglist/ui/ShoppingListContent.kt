@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Add
+import com.composables.icons.materialsymbols.rounded.Alarm
 import com.example.krations.shoppinglist.domain.model.ShoppingListItem
 import com.example.krations.shoppinglist.ui.components.ShoppingListContentItem
 import com.example.krations.shoppinglist.ui.state.ShoppingListTab
@@ -41,6 +42,7 @@ fun ShoppingListContent(
     onAddClick: () -> Unit,
     onDeleteAllPurchased: () -> Unit,
     onPurchaseAll: () -> Unit,
+    onReminderClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val emptyMessage = when {
@@ -121,6 +123,12 @@ fun ShoppingListContent(
                     }
 
                     if(uiState.items.isNotEmpty()) {
+                        FilledTonalIconButton(
+                            onClick = onReminderClick,
+                            modifier = Modifier.align(Alignment.CenterVertically).padding(start = 8.dp),
+                        ) {
+                            Icon(MaterialSymbols.Rounded.Alarm, contentDescription = "Set a shopping reminder")
+                        }
                         Button(modifier = Modifier.weight(1f).padding(start = 8.dp), onClick = onPurchaseAll) {
                             Text("Purchase All")
                         }

@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.krations.shoppinglist.domain.model.ShoppingListItem
 import com.example.krations.shoppinglist.ui.components.ShoppingListItemDetail
 import com.example.krations.shoppinglist.ui.components.ShoppingListItemPurchase
+import com.example.krations.shoppinglist.ui.components.ShoppingListReminder
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -21,6 +22,7 @@ fun ShoppingListScreen(
     var showSheet by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingListItem?>(null) }
     var purchasingItem by remember { mutableStateOf<ShoppingListItem?>(null) }
+    var showReminderSheet by remember { mutableStateOf(false) }
 
     ShoppingListContent(
         modifier = modifier,
@@ -35,6 +37,7 @@ fun ShoppingListScreen(
         onItemBought = { purchasingItem = it },
         onDeleteAllPurchased = viewModel::deletePurchasedItems,
         onPurchaseAll = viewModel::setAllItemsPurchased,
+        onReminderClick = { showReminderSheet = true }
     )
     if (showSheet) {
         ShoppingListItemDetail(
@@ -55,6 +58,16 @@ fun ShoppingListScreen(
             onConfirm = { quantity, expirationDate ->
                 viewModel.setItemPurchased(item, quantity, expirationDate)
                 purchasingItem = null
+            },
+        )
+    }
+    if (showReminderSheet) {
+        ShoppingListReminder(
+            items = uiState.items,
+            onDismiss = { showReminderSheet = false },
+            onConfirm = { itemNames, reminderDate ->
+                viewModel.setReminder(itemNames, reminderDate)
+                showReminderSheet = false
             },
         )
     }

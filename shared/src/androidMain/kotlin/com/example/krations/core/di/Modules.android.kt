@@ -6,6 +6,7 @@ import androidx.room3.RoomDatabase
 import com.example.krations.alerts.domain.CRITICAL_CHANNEL_ID
 import com.example.krations.alerts.domain.EXPIRATION_CHANNEL_ID
 import com.example.krations.alerts.domain.LOW_STOCK_CHANNEL_ID
+import com.example.krations.alerts.domain.SHOPPING_REMINDER_CHANNEL_ID
 import com.example.krations.core.database.AppDatabase
 import com.tweener.alarmee.channel.AlarmeeNotificationChannel
 import com.tweener.alarmee.configuration.AlarmeeAndroidPlatformConfiguration
@@ -42,6 +43,11 @@ actual val platformModule: Module = module {
                     id = CRITICAL_CHANNEL_ID,
                     name = "Critical reminders",
                     importance = NotificationManager.IMPORTANCE_HIGH,
+                ),
+                AlarmeeNotificationChannel(
+                    id = SHOPPING_REMINDER_CHANNEL_ID,
+                    name = "Shopping reminders",
+                    importance = NotificationManager.IMPORTANCE_DEFAULT,
                 ),
             ),
         )
