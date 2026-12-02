@@ -1,6 +1,5 @@
 package com.example.krations.home.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,22 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +40,10 @@ import com.composables.icons.materialsymbols.rounded.Add_shopping_cart
 import com.example.krations.alerts.domain.ExpirationRules
 import com.example.krations.alerts.domain.model.ExpiringItem
 import com.example.krations.alerts.domain.model.LowStockItem
+import com.example.krations.core.ui.components.AppCard
+import com.example.krations.core.ui.components.EmptyMessage
+import com.example.krations.core.ui.components.SectionTitle
+import com.example.krations.core.ui.components.SquareActionButton
 import com.example.krations.core.ui.utils.formatExpirationLabel
 import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.home.ui.state.HomeUiState
@@ -176,13 +173,11 @@ private fun ExpiringCard(
     onOpenProduct: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth(CARD_WIDTH_FRACTION)
-            .height(EXPIRING_CARD_HEIGHT)
-            .clickable(onClick = onOpenProduct),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            .height(EXPIRING_CARD_HEIGHT),
+        onClick = onOpenProduct,
     ) {
         Column(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
@@ -238,13 +233,11 @@ private fun LowStockSection(
 
     Column {
         items.forEach { item ->
-            Card(
+            AppCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clickable { onEditProduct(item.productId) },
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                onClick = { onEditProduct(item.productId) },
             ) {
                 Row(
                     modifier = Modifier
@@ -256,7 +249,7 @@ private fun LowStockSection(
                     Icon(
                         imageVector = inventoryIcon(item.iconName),
                         contentDescription = null,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(32.dp),
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -274,35 +267,15 @@ private fun LowStockSection(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    FilledIconButton(
+                    SquareActionButton(
+                        icon = MaterialSymbols.Rounded.Add_shopping_cart,
+                        contentDescription = "Add ${item.productName} to the shopping list",
                         onClick = { onAddToShoppingList(item) },
-                        modifier = Modifier.size(40.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Add_shopping_cart,
-                            contentDescription = "Add ${item.productName} to the shopping list",
-                        )
-                    }
+                    )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier
-            .fillMaxWidth()
-            .paddingFromBaseline(top = 40.dp, bottom = 12.dp)
-            .padding(horizontal = 16.dp),
-    )
 }
 
 @Composable
@@ -311,12 +284,7 @@ private fun EmptySectionMessage(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        EmptyMessage(text)
     }
 }
 

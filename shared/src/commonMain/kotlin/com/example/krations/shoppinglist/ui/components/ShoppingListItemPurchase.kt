@@ -5,9 +5,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -19,11 +16,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Calendar_today
+import com.example.krations.core.ui.components.AppBottomSheet
+import com.example.krations.core.ui.components.FilledField
 import com.example.krations.core.ui.utils.formatDate
 import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.shoppinglist.domain.model.ShoppingListItem
-import kotlinx.datetime.LocalDate
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +35,7 @@ fun ShoppingListItemPurchase(
 
     val quantity = quantityText.toQuantityOrNull()
 
-    FormBottomSheet(
+    AppBottomSheet(
         title = "Purchase ${item.name}",
         onDismiss = onDismiss,
     ) {
@@ -46,20 +43,14 @@ fun ShoppingListItemPurchase(
             value = quantityText,
             onValueChange = { quantityText = it },
         )
-        OutlinedTextField(
+        FilledField(
             value = expirationDate ?: "",
             onValueChange = {},
+            label = "Expiration Date (optional)",
+            trailingIcon = MaterialSymbols.Rounded.Calendar_today,
+            trailingIconDescription = "Choose expiration date",
             readOnly = true,
-            label = { Text("Expiration Date (optional)") },
-            trailingIcon = {
-                IconButton(onClick = { showDatePicker = true }) {
-                    Icon(
-                        MaterialSymbols.Rounded.Calendar_today,
-                        contentDescription = "Choose expiration date"
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
+            onClick = { showDatePicker = true },
         )
         Button(
             onClick = { quantity?.let { onConfirm(it, expirationDate) } },

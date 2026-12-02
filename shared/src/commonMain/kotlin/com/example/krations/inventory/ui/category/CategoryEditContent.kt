@@ -23,8 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +36,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Check
-import com.composables.icons.materialsymbols.rounded.Search
 import com.example.krations.core.navigation.ui.DetailScaffold
+import com.example.krations.core.ui.components.SearchField
 import com.example.krations.inventory.ui.common.EditField
 import com.example.krations.inventory.ui.common.EditHeader
 import com.example.krations.inventory.ui.common.EditablePillValue
@@ -190,18 +188,10 @@ private fun IconPickerDialog(
         title = { Text("Icon") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search icons") },
-                    singleLine = true,
-                    trailingIcon = { Icon(MaterialSymbols.Rounded.Search, contentDescription = null) },
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
+                SearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = "Search icons",
                 )
 
                 LazyVerticalGrid(

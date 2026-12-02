@@ -1,6 +1,5 @@
 package com.example.krations.inventory.ui.category
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,11 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +31,8 @@ import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Add
 import com.composables.icons.materialsymbols.rounded.Delete
 import com.example.krations.core.navigation.ui.DetailScaffold
+import com.example.krations.core.ui.components.AppCard
+import com.example.krations.core.ui.components.EmptyMessage
 import com.example.krations.inventory.domain.model.Category
 import com.example.krations.inventory.domain.model.CategorySummary
 import com.example.krations.inventory.ui.common.EditHeader
@@ -71,12 +69,7 @@ fun CategoryListContent(
                 }
 
                 if (uiState.categories.isEmpty()) {
-                    Text(
-                        text = "No categories yet. Create one to keep related products together.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    EmptyMessage("No categories yet. Create one to keep related products together.")
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth(),
@@ -131,13 +124,11 @@ private fun CategoryCard(
 ) {
     val blocked = summary.productCount > 0
 
-    Card(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -151,7 +142,7 @@ private fun CategoryCard(
                 modifier = Modifier.size(32.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = summary.category.name, style = MaterialTheme.typography.titleLarge)
+                Text(text = summary.category.name, style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "(${productCountLabel(summary.productCount)})",
                     style = MaterialTheme.typography.bodyMedium,

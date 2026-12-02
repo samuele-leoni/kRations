@@ -1,7 +1,6 @@
 package com.example.krations.inventory.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,21 +17,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import com.example.krations.core.ui.components.AppCard
+import com.example.krations.core.ui.components.AppChip
+import com.example.krations.core.ui.components.EmptyMessage
+import com.example.krations.core.ui.components.SearchField
 import com.example.krations.core.ui.utils.formatQuantity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,7 +36,6 @@ import com.composables.icons.materialsymbols.rounded.Add
 import com.composables.icons.materialsymbols.rounded.Check
 import com.composables.icons.materialsymbols.rounded.Close
 import com.composables.icons.materialsymbols.rounded.Inventory_2
-import com.composables.icons.materialsymbols.rounded.Search
 import com.example.krations.core.ui.theme.WarningColor
 import com.example.krations.inventory.domain.model.Category
 import com.example.krations.inventory.domain.model.StockStatus
@@ -65,7 +59,12 @@ fun InventoryContent(
 ) {
     Box(modifier = modifier.fillMaxSize().safeContentPadding().imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            SearchField(query = uiState.searchQuery, onQueryChange = onSearchQueryChange)
+            SearchField(
+                query = uiState.searchQuery,
+                onQueryChange = onSearchQueryChange,
+                placeholder = "Search Inventory",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
 
             CategoryChipsRow(
                 categories = uiState.categories,
@@ -78,15 +77,12 @@ fun InventoryContent(
             )
 
             if (uiState.products.isEmpty()) {
-                Text(
+                EmptyMessage(
                     text = if (uiState.hasActiveFilters) {
                         "No products match your filters"
                     } else {
                         "Your inventory is empty"
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
                 )
             } else {
                 LazyColumn(
@@ -114,25 +110,6 @@ fun InventoryContent(
 }
 
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    TextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text("Search Inventory") },
-        singleLine = true,
-        trailingIcon = { Icon(MaterialSymbols.Rounded.Search, contentDescription = null) },
-        shape = CircleShape,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        colors = TextFieldDefaults.colors(
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-            errorIndicatorColor = Color.Transparent
-        ),
-    )
-}
-
-@Composable
 private fun CategoryChipsRow(
     categories: List<Category>,
     selectedCategoryIds: Set<String>,
@@ -148,67 +125,45 @@ private fun CategoryChipsRow(
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(
+        AppChip(
+            label = "All",
             selected = selectedCategoryIds.isEmpty() && !uncategorizedSelected,
             onClick = onFiltersCleared,
-            label = { Text("All") },
-            shape = CircleShape,
         )
         categories.forEach { category ->
-            FilterChip(
+            AppChip(
+                label = category.name,
                 selected = category.id in selectedCategoryIds,
                 onClick = { onCategoryToggled(category.id) },
                 leadingIcon = { Icon(inventoryIcon(category.iconName), contentDescription = null) },
-                label = { Text(category.name) },
-                shape = CircleShape,
-                colors = FilterChipDefaults.filterChipColors(
-                    labelColor = Color.DarkGray,
-                    iconColor = Color.DarkGray
-                )
             )
         }
 
-        FilterChip(
+        AppChip(
+            label = "No category",
             selected = uncategorizedSelected,
             onClick = onUncategorizedToggled,
             leadingIcon = { Icon(MaterialSymbols.Rounded.Inventory_2, contentDescription = null) },
-            label = { Text("No category") },
-            shape = CircleShape,
-            colors = FilterChipDefaults.filterChipColors(
-                labelColor = Color.DarkGray,
-                iconColor = Color.DarkGray
-            ),
         )
 
-        // Opens the category screens instead of filtering, so it never carries a selected state.
-        FilterChip(
+        AppChip(
+            label = "Category",
             selected = false,
             onClick = onManageCategories,
             leadingIcon = {
-                Icon(
-                    MaterialSymbols.Rounded.Add,
-                    contentDescription = "Manage categories"
-                )
+                Icon(MaterialSymbols.Rounded.Add, contentDescription = "Manage categories")
             },
-            label = { Text("Category") },
-            shape = CircleShape,
-            colors = FilterChipDefaults.filterChipColors(
-                labelColor = Color.DarkGray,
-                iconColor = Color.DarkGray
-            ),
         )
     }
 }
 
 @Composable
 private fun ProductCard(product: Product, expiredQuantity: Double, onClick: () -> Unit) {
-    Card(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -222,7 +177,7 @@ private fun ProductCard(product: Product, expiredQuantity: Double, onClick: () -
                 modifier = Modifier.size(32.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = product.name, style = MaterialTheme.typography.titleLarge)
+                Text(text = product.name, style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "(${product.stock.formatQuantity()} ${product.unit})",
                     style = MaterialTheme.typography.bodyMedium,
