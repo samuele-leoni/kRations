@@ -6,6 +6,7 @@ import com.example.krations.AuthViewModel
 import com.example.krations.alerts.data.AlarmeeCriticalNotifier
 import com.example.krations.alerts.data.AlarmeeExpirationNotifier
 import com.example.krations.alerts.data.AlarmeeLowStockNotifier
+import com.example.krations.alerts.data.AlarmeeShoppingReminderNotifier
 import com.example.krations.alerts.data.CriticalItemsRepositoryImpl
 import com.example.krations.alerts.data.ExpiringItemsRepositoryImpl
 import com.example.krations.alerts.data.ProductLowStockItemsRepository
@@ -18,6 +19,7 @@ import com.example.krations.alerts.domain.LowStockNotifier
 import com.example.krations.alerts.domain.RescheduleCriticalRemindersUseCase
 import com.example.krations.alerts.domain.RescheduleExpirationRemindersUseCase
 import com.example.krations.alerts.domain.RescheduleLowStockRemindersUseCase
+import com.example.krations.alerts.domain.ShoppingReminderNotifier
 import com.example.krations.core.config.BuildKonfig
 import com.example.krations.core.data.CurrentUserProvider
 import com.example.krations.core.data.SupabaseSyncEngine
@@ -91,6 +93,7 @@ val alertsModule = module {
     single<CriticalItemsRepository> { CriticalItemsRepositoryImpl(get(), get()) }
     single<CriticalNotifier> { AlarmeeCriticalNotifier(get()) }
     factoryOf(::RescheduleCriticalRemindersUseCase)
+    single<ShoppingReminderNotifier> { AlarmeeShoppingReminderNotifier(get()) }
 }
 
 // Platform specific dependencies

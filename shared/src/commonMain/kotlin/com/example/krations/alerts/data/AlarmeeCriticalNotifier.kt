@@ -31,7 +31,7 @@ class AlarmeeCriticalNotifier(
                         CriticalReason.Expired -> "Expired products"
                         CriticalReason.OutOfStock -> "Out of stock products"
                     },
-                    notificationBody = buildNotificationBody(item.map { it.productName }),
+                    notificationBody = item.map { it.productName }.toNotificationBody(),
                     scheduledDateTime = reminderDate,
                     androidNotificationConfiguration = AndroidNotificationConfiguration(
                         priority = AndroidNotificationPriority.HIGH,
@@ -49,19 +49,6 @@ class AlarmeeCriticalNotifier(
     override fun cancel() = CriticalReason.entries.forEach { alarmeeService.local.cancel(uuid = uuid(it)) }
 
     /**
-     * builds the body of the notification, one product per line
-     * @param productNames the names of the products
-     * @return the first MAX_LISTED_ITEMS names and the count of the remaining ones
-     */
-    private fun buildNotificationBody(productNames: List<String>): String {
-        val listedItems = productNames.take(MAX_LISTED_ITEMS)
-        val listedItemsString = listedItems.joinToString(separator = "\n") { "- $it" }
-        val remainingCount = productNames.size - listedItems.size
-        val remainingItemsString = if (remainingCount > 0) "\n...and $remainingCount more" else ""
-        return "$listedItemsString$remainingItemsString"
-    }
-
-    /**
      * returns the uuid of the notification for the given reason
      * @param reason the critical reason
      * @return the uuid of the notification
@@ -70,6 +57,5 @@ class AlarmeeCriticalNotifier(
 
     private companion object {
         private const val DIGEST_UUID = "critical-digest"
-        private const val MAX_LISTED_ITEMS = 4
     }
 }

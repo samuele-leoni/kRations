@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Calendar_today
+import com.example.krations.core.ui.utils.formatDate
 import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.shoppinglist.domain.model.ShoppingListItem
 import kotlinx.datetime.LocalDate
@@ -87,6 +88,3 @@ fun ShoppingListItemPurchase(
         }
     }
 }
-
-private fun Long.formatDate(): String =
-    LocalDate.fromEpochDays(milliseconds.inWholeDays.toInt()).toString()
