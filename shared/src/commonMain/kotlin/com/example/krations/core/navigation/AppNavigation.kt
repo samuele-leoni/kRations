@@ -24,6 +24,9 @@ fun AppNavigation(
     NavDisplay(
         modifier = modifier,
         backStack = state.backStack,
+        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         onBack = { state.pop() },
         entryProvider = { key ->
             when (key) {
