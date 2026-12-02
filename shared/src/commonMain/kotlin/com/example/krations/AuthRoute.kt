@@ -14,7 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.krations.auth.ui.AuthScreen
 import com.example.krations.auth.ui.LoadingScreen
-import com.example.krations.home.ui.HomeScreen
+import com.example.krations.core.navigation.ui.AppShell
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -45,7 +45,7 @@ fun AuthRoute() {
             onSignUp = authViewModel::signUp,
             onClearFeedback = authViewModel::clearFeedback,
         )
-        else -> HomeScreen(
+        else -> AppShell(
             isSyncing = authState.syncing,
             onSyncClick = authViewModel::synchronizeNow,
             onProfileClick = {

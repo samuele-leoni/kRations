@@ -23,6 +23,7 @@ import com.example.krations.core.data.CurrentUserProvider
 import com.example.krations.core.data.SupabaseSyncEngine
 import com.example.krations.core.database.LocalDataOwnershipMigrator
 import com.example.krations.core.database.AppDatabase
+import com.example.krations.home.ui.HomeViewModel
 import com.example.krations.inventory.ui.InventoryViewModel
 import com.example.krations.inventory.ui.category.CategoryEditViewModel
 import com.example.krations.inventory.ui.category.CategoryListViewModel
@@ -75,6 +76,7 @@ val viewModelModule = module {
     viewModelOf(::ProductEditViewModel)
     viewModelOf(::CategoryListViewModel)
     viewModelOf(::CategoryEditViewModel)
+    viewModelOf(::HomeViewModel)
     viewModel { AuthViewModel(get(), get(), get(), get()) }
 }
 

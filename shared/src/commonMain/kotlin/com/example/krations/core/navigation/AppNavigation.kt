@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.example.krations.core.navigation.ui.SectionScaffold
+import com.example.krations.home.ui.HomeScreen
 import com.example.krations.inventory.ui.InventoryScreen
 import com.example.krations.inventory.ui.category.CategoryEditScreen
 import com.example.krations.inventory.ui.category.CategoryListScreen
@@ -34,8 +35,12 @@ fun AppNavigation(
                         onProfileClick = onProfileClick,
                         onSyncClick = onSyncClick,
                         isSyncing = isSyncing,
-                        content = {},
-                    )
+                    ) {
+                        HomeScreen(
+                            onAddProduct = { state.push(AppRoute.AddProduct) },
+                            onEditProduct = { productId -> state.push(AppRoute.EditProduct(productId)) },
+                        )
+                    }
                 }
 
                 AppRoute.Inventory -> NavEntry(key) {
