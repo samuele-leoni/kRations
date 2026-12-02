@@ -53,6 +53,7 @@ import com.composables.icons.materialsymbols.rounded.Add
 import com.composables.icons.materialsymbols.rounded.Remove
 import com.example.krations.alerts.domain.ExpirationRules
 import com.example.krations.core.navigation.ui.DetailScaffold
+import com.example.krations.core.ui.utils.formatExpirationLabel
 import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.core.ui.utils.toTwoDecimals
 import com.example.krations.inventory.domain.model.Category
@@ -315,7 +316,7 @@ private fun BatchesSection(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = batch.expirationDate.formatExpirationLabel(),
+                text = batch.expirationDate?.formatExpirationLabel() ?: "Add expiration date",
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (expired) FontWeight.Bold else FontWeight.Normal,
                 color = if (expired) MaterialTheme.colorScheme.error else Color.Unspecified,
@@ -457,19 +458,6 @@ private fun BatchExpirationDialog(
 
 private fun Long.toIsoDate(): String =
     LocalDate.fromEpochDays((this / MILLIS_PER_DAY).toInt()).toString()
-
-/** "2026-12-15" in, "Exp. Dec 15, 2026" out, the way the mockup labels a batch. */
-private fun String?.formatExpirationLabel(): String {
-    val date = this ?: return "Add expiration date"
-    val parts = date.split("-")
-    if (parts.size != 3) return "Exp. $date"
-    val month = parts[1].toIntOrNull()?.let { MONTH_NAMES.getOrNull(it - 1) } ?: return "Exp. $date"
-    return "Exp. $month ${parts[2].toIntOrNull() ?: "??"}, ${parts[0]}"
-}
-
-private val MONTH_NAMES = listOf(
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-)
 
 private const val MAX_MIN_QUANTITY = 50f
 private const val MILLIS_PER_DAY = 86_400_000L
