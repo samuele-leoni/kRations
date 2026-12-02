@@ -1,11 +1,11 @@
 package com.example.krations.shoppinglist.domain
 
 import com.example.krations.inventory.domain.ProductRepository
-import com.example.krations.inventory.domain.model.Product
 import com.example.krations.inventory.domain.model.needsRestock
 import com.example.krations.inventory.domain.model.stockStatus
-import com.example.krations.shoppinglist.domain.model.ShoppingListItem
+import com.example.krations.shoppinglist.domain.model.isAbout
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 
 class AddNeedsRestockItemsUseCase(
     private val productRepository: ProductRepository,
@@ -13,27 +13,23 @@ class AddNeedsRestockItemsUseCase(
 ) {
 
     suspend operator fun invoke() {
-        combine(
+        val missing = combine(
             productRepository.observeAllProducts(),
             shoppingListRepository.observeItems(),
         ) { products, items ->
             products
                 .filter { it.stockStatus().needsRestock }
-                .filterNot { product -> items.any { item -> item.isAbout(product) } }
+                .filterNot { product -> items.any { item -> item.isAbout(product.name, product.id) } }
         }
-            .collect { missing ->
-                missing.forEach { product ->
-                    shoppingListRepository.addItem(
-                        name = product.name,
-                        quantityNeeded = product.minQuantity + 1,
-                        unit = product.unit,
-                        productId = product.id,
-                    )
-                }
-            }
-    }
+            .first()
 
-    private fun ShoppingListItem.isAbout(product: Product): Boolean =
-        (productId == product.id) ||
-            (name.trim().equals(other = product.name.trim(), ignoreCase = true))
+        missing.forEach { product ->
+            shoppingListRepository.addItem(
+                name = product.name,
+                quantityNeeded = RestockRules.quantity(product.minQuantity),
+                unit = product.unit,
+                productId = product.id,
+            )
+        }
+    }
 }

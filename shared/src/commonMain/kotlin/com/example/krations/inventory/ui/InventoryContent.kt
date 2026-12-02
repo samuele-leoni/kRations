@@ -23,7 +23,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +47,7 @@ import com.example.krations.inventory.domain.model.Category
 import com.example.krations.inventory.domain.model.StockStatus
 import com.example.krations.inventory.domain.model.stockStatus
 import com.example.krations.inventory.domain.model.Product
+import com.example.krations.inventory.ui.common.AddProductButton
 import com.example.krations.inventory.ui.common.inventoryIcon
 import com.example.krations.inventory.ui.state.InventoryUiState
 
@@ -270,19 +270,6 @@ private fun StockStatusIndicator(status: StockStatus) {
             )
         }
         Text(text = status.label, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun AddProductButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FloatingActionButton(
-        onClick = onClick,
-        modifier = modifier,
-        shape = CircleShape,
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    ) {
-        Icon(MaterialSymbols.Rounded.Add, contentDescription = "Add product")
     }
 }
 

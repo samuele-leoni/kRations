@@ -10,3 +10,7 @@ data class ShoppingListItem(
     val purchasedQuantity: Double,
     val purchasedAt: String?,
 )
+
+fun ShoppingListItem.isAbout(productName: String, productId: String?): Boolean =
+    (productId != null && this.productId == productId) ||
+        name.trim().equals(productName.trim(), ignoreCase = true)
