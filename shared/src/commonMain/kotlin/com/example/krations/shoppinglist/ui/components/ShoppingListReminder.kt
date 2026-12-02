@@ -11,9 +11,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -31,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Calendar_today
 import com.composables.icons.materialsymbols.rounded.Schedule
+import com.example.krations.core.ui.components.AppBottomSheet
+import com.example.krations.core.ui.components.FilledField
 import com.example.krations.core.ui.utils.formatDate
 import com.example.krations.shoppinglist.domain.model.ShoppingListItem
 import kotlinx.datetime.LocalDate
@@ -60,7 +59,7 @@ fun ShoppingListReminder(
             reminderDate != null &&
             reminderDate > now().toLocalDateTime(TimeZone.currentSystemDefault())
 
-    FormBottomSheet(title = "Shopping reminder", onDismiss = onDismiss) {
+    AppBottomSheet(title = "Shopping reminder", onDismiss = onDismiss) {
         LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
             items(items, key = { it.id }) { item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -76,20 +75,14 @@ fun ShoppingListReminder(
                 }
             }
         }
-        OutlinedTextField(
+        FilledField(
             value = date ?: "",
             onValueChange = {},
+            label = "Date",
+            trailingIcon = MaterialSymbols.Rounded.Calendar_today,
+            trailingIconDescription = "Choose date",
             readOnly = true,
-            label = { Text("Date") },
-            trailingIcon = {
-                IconButton(onClick = { showDatePicker = true }) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Calendar_today,
-                        contentDescription = "Choose date"
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
+            onClick = { showDatePicker = true },
         )
         if (showDatePicker) {
             val datePickerState = rememberDatePickerState()
@@ -108,20 +101,14 @@ fun ShoppingListReminder(
                 DatePicker(state = datePickerState)
             }
         }
-        OutlinedTextField(
+        FilledField(
             value = time ?: "",
             onValueChange = {},
+            label = "Time",
+            trailingIcon = MaterialSymbols.Rounded.Schedule,
+            trailingIconDescription = "Choose time",
             readOnly = true,
-            label = { Text("Time") },
-            trailingIcon = {
-                IconButton(onClick = { showTimePicker = true }) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Schedule,
-                        contentDescription = "Choose time"
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
+            onClick = { showTimePicker = true },
         )
         if (showTimePicker) {
             val timePickerState = rememberTimePickerState(is24Hour = true)

@@ -3,37 +3,26 @@ package com.example.krations.inventory.ui.product
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.paddingFromBaseline
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +42,10 @@ import com.composables.icons.materialsymbols.rounded.Add
 import com.composables.icons.materialsymbols.rounded.Remove
 import com.example.krations.alerts.domain.ExpirationRules
 import com.example.krations.core.navigation.ui.DetailScaffold
+import com.example.krations.core.ui.components.AppBottomSheet
+import com.example.krations.core.ui.components.SectionTitle
+import com.example.krations.core.ui.components.WideActionButton
+import com.example.krations.core.ui.utils.formatDate
 import com.example.krations.core.ui.utils.formatExpirationLabel
 import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.core.ui.utils.toTwoDecimals
@@ -61,6 +54,7 @@ import com.example.krations.inventory.ui.common.EditField
 import com.example.krations.inventory.ui.common.EditHeader
 import com.example.krations.inventory.ui.common.EditablePillValue
 import com.example.krations.inventory.ui.common.Pill
+import com.example.krations.inventory.ui.common.QuantityStepper
 import com.example.krations.inventory.ui.common.SelectPill
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -139,9 +133,10 @@ fun ProductEditContent(
             MinimumStockField(value = uiState.minQuantity, onValueChange = onMinQuantityChange)
 
             EditField(label = "Expiry Alert Days") {
-                StepperPill(
-                    value = uiState.expiryAlertDays,
-                    onValueChange = onExpiryAlertDaysChange
+                QuantityStepper(
+                    value = uiState.expiryAlertDays.toString(),
+                    onDecrease = { onExpiryAlertDaysChange(uiState.expiryAlertDays - 1) },
+                    onIncrease = { onExpiryAlertDaysChange(uiState.expiryAlertDays + 1) },
                 )
             }
 
@@ -286,14 +281,7 @@ private fun BatchesSection(
     onExpirationClick: (Int) -> Unit,
 ) {
     val today = remember { now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
-    Text(
-        text = "Batches",
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .paddingFromBaseline(top = 28.dp, bottom = 4.dp)
-            .padding(horizontal = 16.dp),
-    )
+    SectionTitle("Batches")
 
     batches.forEachIndexed { index, batch ->
         val expired = batch.expirationDate?.let {
@@ -324,81 +312,21 @@ private fun BatchesSection(
                     .weight(1f)
                     .clickable { onExpirationClick(index) },
             )
-            StepperPill(
-                value = batch.quantity,
-                onValueChange = { onQuantityChange(index, it - batch.quantity) },
+            QuantityStepper(
+                value = batch.quantity.toString(),
+                onDecrease = { onQuantityChange(index, -1) },
+                onIncrease = { onQuantityChange(index, 1) },
             )
         }
     }
 
-    Button(
+    WideActionButton(
+        text = "Add New Batch",
         onClick = onAdd,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .height(56.dp),
-        shape = RoundedCornerShape(28.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ),
-    ) {
-        Text("Add New Batch")
-    }
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+    )
 }
 
-@Composable
-private fun StepperPill(
-    value: Int,
-    onValueChange: (Int) -> Unit,
-) {
-    Pill(contentPadding = PaddingValues(4.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            StepperButton(
-                icon = MaterialSymbols.Rounded.Remove,
-                contentDescription = "One less",
-                onClick = { onValueChange(value - 1) },
-            )
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.width(28.dp),
-                textAlign = TextAlign.Center,
-            )
-            StepperButton(
-                icon = MaterialSymbols.Rounded.Add,
-                contentDescription = "One more",
-                onClick = { onValueChange(value + 1) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun StepperButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .background(color = MaterialTheme.colorScheme.surface, shape = CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OptionPickerSheet(
     title: String,
@@ -406,25 +334,13 @@ private fun OptionPickerSheet(
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            options.forEach { (text, value) ->
-                TextButton(
-                    onClick = { onSelect(value) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text, modifier = Modifier.fillMaxWidth())
-                }
+    AppBottomSheet(title = title, onDismiss = onDismiss) {
+        options.forEach { (text, value) ->
+            TextButton(
+                onClick = { onSelect(value) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -445,7 +361,7 @@ private fun BatchExpirationDialog(
             TextButton(
                 onClick = {
                     state.selectedDateMillis?.let { millis ->
-                        onPick(millis.toIsoDate())
+                        onPick(millis.formatDate())
                     } ?: onDismiss()
                 },
             ) { Text("OK") }
@@ -456,11 +372,7 @@ private fun BatchExpirationDialog(
     }
 }
 
-private fun Long.toIsoDate(): String =
-    LocalDate.fromEpochDays((this / MILLIS_PER_DAY).toInt()).toString()
-
 private const val MAX_MIN_QUANTITY = 50f
-private const val MILLIS_PER_DAY = 86_400_000L
 private const val CATEGORY_PICKER = "category"
 private const val UNIT_PICKER = "unit"
 
