@@ -22,6 +22,7 @@ fun DetailScaffold(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .imePadding(),
     ) {
         Box(
