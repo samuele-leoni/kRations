@@ -56,6 +56,7 @@ import kotlin.time.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 
@@ -368,7 +369,7 @@ private fun previewHomeUiState(): HomeUiState {
                 productName = "Milk",
                 unit = "l",
                 quantity = 0.5,
-                expirationDate = today.plus(-2, DateTimeUnit.DAY),
+                expirationDate = today.minus(2, DateTimeUnit.DAY),
                 expiryAlertDays = 7,
             ),
         ),

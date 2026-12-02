@@ -2,6 +2,7 @@ package com.example.krations.home.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.krations.alerts.domain.ExpirationRules
 import com.example.krations.alerts.domain.ExpiringItemsRepository
 import com.example.krations.alerts.domain.LowStockItemsRepository
 import com.example.krations.alerts.domain.model.LowStockItem
@@ -14,6 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 
 class HomeViewModel(
     expiringItemsRepository: ExpiringItemsRepository,
@@ -26,8 +30,12 @@ class HomeViewModel(
         expiringItemsRepository.observeItems(),
         lowStockItemsRepository.observeItems(),
     ) { expiringItems, lowStockItems ->
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+
         HomeUiState(
-            expiringItems = expiringItems.sortedBy { it.expirationDate },
+            expiringItems = expiringItems
+                .filter { ExpirationRules.needsReplacement(it.expirationDate, today, it.expiryAlertDays) }
+                .sortedBy { it.expirationDate },
             lowStockItems = lowStockItems,
         )
     }.stateIn(
