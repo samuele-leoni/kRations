@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import com.composables.icons.materialsymbols.rounded.Add_shopping_cart
 import com.example.krations.alerts.domain.ExpirationRules
 import com.example.krations.alerts.domain.model.ExpiringItem
 import com.example.krations.alerts.domain.model.LowStockItem
+import com.example.krations.core.ui.utils.formatExpirationLabel
 import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.home.ui.state.HomeUiState
 import com.example.krations.inventory.ui.common.AddProductButton
@@ -83,6 +85,7 @@ fun HomeContent(
         ) {
             ExpiringSoonSection(
                 items = uiState.expiringItems,
+                onEditProduct = onEditProduct,
                 onDelete = { item -> batchToDelete = item },
             )
 
@@ -129,7 +132,11 @@ fun HomeContent(
 }
 
 @Composable
-private fun ExpiringSoonSection(items: List<ExpiringItem>, onDelete: (ExpiringItem) -> Unit) {
+private fun ExpiringSoonSection(
+    items: List<ExpiringItem>,
+    onEditProduct: (String) -> Unit,
+    onDelete: (ExpiringItem) -> Unit,
+) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
     SectionTitle("Expiring Soon")
@@ -149,8 +156,10 @@ private fun ExpiringSoonSection(items: List<ExpiringItem>, onDelete: (ExpiringIt
 
             ExpiringCard(
                 productName = item.productName,
+                expirationLabel = item.expirationDate.toString().formatExpirationLabel(),
                 daysLeftLabel = daysLeftLabel(daysLeft),
                 expired = ExpirationRules.isExpired(item.expirationDate, today),
+                onOpenProduct = { onEditProduct(item.productId) },
                 onDelete = { onDelete(item) },
             )
         }
@@ -160,14 +169,17 @@ private fun ExpiringSoonSection(items: List<ExpiringItem>, onDelete: (ExpiringIt
 @Composable
 private fun ExpiringCard(
     productName: String,
+    expirationLabel: String,
     daysLeftLabel: String,
     expired: Boolean,
+    onOpenProduct: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth(CARD_WIDTH_FRACTION)
-            .height(EXPIRING_CARD_HEIGHT),
+            .height(EXPIRING_CARD_HEIGHT)
+            .clickable(onClick = onOpenProduct),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
@@ -182,26 +194,28 @@ private fun ExpiringCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
+                text = expirationLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (expired) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                fontWeight = if (expired) FontWeight.Bold else FontWeight.Normal,
+            )
+            Text(
                 text = daysLeftLabel.uppercase(),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.height(16.dp))
 
             if (expired) {
+                Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onDelete,
                     colors = ButtonDefaults.filledTonalButtonColors(),
                 ) {
                     Text("Delete batch")
-                }
-            } else {
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    colors = ButtonDefaults.filledTonalButtonColors(),
-                ) {
-                    Text("Mark as Used")
                 }
             }
         }
@@ -323,7 +337,7 @@ private fun daysLeftLabel(daysLeft: Long): String = when {
 
 private const val CARD_WIDTH_FRACTION = 0.62f
 
-private val EXPIRING_CARD_HEIGHT = 150.dp
+private val EXPIRING_CARD_HEIGHT = 176.dp
 
 private fun previewHomeUiState(): HomeUiState {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
