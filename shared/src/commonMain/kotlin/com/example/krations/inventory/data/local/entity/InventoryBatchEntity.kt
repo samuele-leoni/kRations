@@ -5,6 +5,9 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 
+/**
+ * a batch row of a product owned by one user, the batches not deleted are the stock of the product
+ */
 @Entity(
     indices = [
         Index(value = ["productId", "ownerUserId", "expirationDate"]),

@@ -8,6 +8,9 @@ import com.example.krations.inventory.domain.InventoryBatchRepository
 import com.example.krations.inventory.domain.ProductRepository
 import org.koin.dsl.module
 
+/**
+ * the inventory repositories, one shared instance each
+ */
 val inventoryModule = module {
     single<ProductRepository> { ProductRepositoryImpl(get(), get()) }
     single<CategoryRepository> { CategoryRepositoryImpl(get(), get()) }

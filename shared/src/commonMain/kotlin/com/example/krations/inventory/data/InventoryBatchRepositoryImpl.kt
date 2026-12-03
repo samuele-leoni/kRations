@@ -15,6 +15,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
+/**
+ * InventoryBatchRepository on top of the local database, the stock of a product is kept in batches
+ * that are merged per expiration date, every read and write is scoped to the current user
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class InventoryBatchRepositoryImpl(
     private val batchDao: InventoryBatchDao,
@@ -112,6 +116,15 @@ class InventoryBatchRepositoryImpl(
         )
     }
 
+    /**
+     * merges the quantity into the live batch of the product having the same expiration date, a new
+     * batch is created when there is none
+     * @param productId the product id
+     * @param quantity the quantity to add
+     * @param expirationDate the expiration date of the stock, null for stock without expiry
+     * @param timestamp the time of the modification
+     * @param userId the user owning the batch
+     */
     private suspend fun addToStock(
         productId: String,
         quantity: Double,
@@ -129,6 +142,14 @@ class InventoryBatchRepositoryImpl(
         if (incremented == 0) insertBatch(productId, quantity, expirationDate, timestamp, userId)
     }
 
+    /**
+     * appends a fresh batch to the stock of a product
+     * @param productId the product id
+     * @param quantity the quantity of the new batch
+     * @param expirationDate the expiration date of the new batch, null for stock without expiry
+     * @param timestamp the creation time
+     * @param userId the user owning the batch
+     */
     private suspend fun insertBatch(
         productId: String,
         quantity: Double,

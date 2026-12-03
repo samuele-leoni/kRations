@@ -10,6 +10,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface InventoryBatchDao {
+    /**
+     * the batches the stock of a product is made of
+     * @param productId the product id
+     * @param ownerUserId the user owning the batches
+     * @return a flow of the not deleted batches ordered by expiration date, the ones without
+     * expiration date first
+     */
     @Query(
         "SELECT * FROM InventoryBatchEntity " +
             "WHERE deletedAt IS NULL AND ownerUserId = :ownerUserId AND productId = :productId " +
@@ -17,15 +24,29 @@ interface InventoryBatchDao {
     )
     fun getBatchesForProduct(productId: String, ownerUserId: String): Flow<List<InventoryBatchEntity>>
 
+    /**
+     * a single batch
+     * @param id the batch id
+     * @param ownerUserId the user owning the batch
+     * @return the batch, or null if it is deleted or owned by someone else
+     */
     @Query(
         "SELECT * FROM InventoryBatchEntity " +
             "WHERE id = :id AND ownerUserId = :ownerUserId AND deletedAt IS NULL",
     )
     suspend fun getBatchById(id: String, ownerUserId: String): InventoryBatchEntity?
 
+    /**
+     * every batch row of a user, deleted ones included, used to replicate the table
+     * @param ownerUserId the user whose rows are read
+     * @return all the rows of the user, soft deleted ones included
+     */
     @Query("SELECT * FROM InventoryBatchEntity WHERE ownerUserId = :ownerUserId")
     suspend fun getRowsForSync(ownerUserId: String): List<InventoryBatchEntity>
 
+    /**
+     * writes back rows coming from a replica, their deletion stamps are kept as they are
+     */
     @Upsert
     suspend fun upsertRowsForSync(rows: List<InventoryBatchEntity>)
 
@@ -35,6 +56,16 @@ interface InventoryBatchDao {
     @Update
     suspend fun updateBatch(batch: InventoryBatchEntity)
 
+    /**
+     * adds delta to the oldest not deleted batch of a product having exactly the given expiration
+     * date, this is how stock of the same expiry is kept in a single batch
+     * @param delta the quantity to add
+     * @param updatedAt the time of the modification
+     * @param productId the product id
+     * @param ownerUserId the user owning the batch
+     * @param expirationDate the expiration date to match, null matches the batches without expiry
+     * @return the number of updated rows, 0 when there is no batch to merge the quantity into
+     */
     @Query(
         "UPDATE InventoryBatchEntity SET quantity = quantity + :delta, updatedAt = :updatedAt " +
             "WHERE id = (" +
@@ -51,6 +82,13 @@ interface InventoryBatchDao {
         expirationDate: String?,
     ): Int
 
+    /**
+     * soft deletes a batch by stamping its deletion time, its quantity leaves the product stock
+     * @param deletedAt the time of the deletion
+     * @param updatedAt the same time, the row counts as modified too
+     * @param id the batch id
+     * @param ownerUserId the user owning the batch
+     */
     @Query(
         "UPDATE InventoryBatchEntity SET deletedAt = :deletedAt, updatedAt = :updatedAt " +
             "WHERE id = :id AND ownerUserId = :ownerUserId",

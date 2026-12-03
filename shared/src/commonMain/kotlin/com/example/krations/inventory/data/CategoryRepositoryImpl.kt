@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
+/**
+ * CategoryRepository on top of the local database, every read and write is scoped to the current
+ * user and soft deleted rows stay invisible
+ */
 class CategoryRepositoryImpl(
     private val categoryDao: CategoryDao,
     private val currentUserProvider: CurrentUserProvider,
@@ -59,6 +63,10 @@ class CategoryRepositoryImpl(
         )
     }
 
+    /**
+     * the dao deletes only an empty category and otherwise reports how many products are still
+     * assigned to it
+     */
     override suspend fun deleteCategory(id: String): DeleteCategoryResult {
         val userId = currentUserProvider.userId.value
         val attached = categoryDao.softDeleteIfUnused(
