@@ -9,6 +9,9 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
 
+/**
+ * reschedules the low stock digest every time the products needing restock change
+ */
 @Composable
 fun LowStockRemindersEffect() {
     val lowStockItemsRepository = koinInject<LowStockItemsRepository>()
