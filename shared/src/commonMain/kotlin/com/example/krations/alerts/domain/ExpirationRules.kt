@@ -7,6 +7,10 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
+/**
+ * rules for the expiration alerts, to know when an item is expiring, expired or needs
+ * replacement and when its reminder is sent
+ */
 object ExpirationRules {
     /**
      * the time of the day when the reminders are sent, used also by LowStockRules
