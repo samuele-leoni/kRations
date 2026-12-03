@@ -48,6 +48,9 @@ import com.example.krations.inventory.ui.common.inventoryIcon
 import com.example.krations.inventory.ui.common.productCountLabel
 import com.example.krations.inventory.ui.common.selectableIconNames
 
+/**
+ * the category editor: the name and the icon, and the message shown when a delete is refused
+ */
 @Composable
 @Preview(name = "Category edit", showBackground = true)
 fun CategoryEditContent(
@@ -172,6 +175,10 @@ fun CategoryEditContent(
     }
 }
 
+/**
+ * the icon grid, searched by the words typed above it; picking an icon closes the dialog
+ * @param selected the icon currently chosen, marked inside the grid
+ */
 @Composable
 private fun IconPickerDialog(
     selected: String,

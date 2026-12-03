@@ -7,6 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * the category list, opened from the inventory filter row
+ */
 @Composable
 fun CategoryListScreen(
     onBack: () -> Unit,

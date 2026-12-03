@@ -18,6 +18,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/**
+ * the product editor: one form for a new product and for an existing one, plus the batches that
+ * make up its stock
+ * @param productRepository reads and writes the product itself
+ * @param batchRepository reads and writes the batches of the product
+ * @param categoryRepository source of the categories offered by the picker
+ */
 class ProductEditViewModel(
     private val productRepository: ProductRepository,
     private val batchRepository: InventoryBatchRepository,
@@ -32,8 +39,14 @@ class ProductEditViewModel(
 
     private val backEvents = Channel<Unit>(Channel.CONFLATED)
 
+    /**
+     * tells the screen to go back, sent after a save or a delete went through
+     */
     val navigateBackEvent = backEvents.receiveAsFlow()
 
+    /**
+     * what the editor shows: the draft of the product with the categories to choose from
+     */
     val uiState: StateFlow<ProductEditUiState> =
         combine(draft, categoryRepository.observeCategories()) { state, categories ->
             state.copy(categories = categories)
@@ -43,6 +56,10 @@ class ProductEditViewModel(
             initialValue = ProductEditUiState(),
         )
 
+    /**
+     * fills the form with a product, or with an empty one when there is no id
+     * @param productId the product to edit, null when adding a product
+     */
     fun load(productId: String?) {
         while (backEvents.tryReceive().isSuccess) {
             // A back event queued but never consumed must not pop the screen we are opening now.
@@ -93,18 +110,34 @@ class ProductEditViewModel(
         draft.value = draft.value.copy(categoryId = value)
     }
 
+    /**
+     * changes the quantity under which the product counts as low, never below zero
+     * @param value the new minimum
+     */
     fun onMinQuantityChange(value: Double) {
         draft.value = draft.value.copy(minQuantity = value.coerceAtLeast(0.0))
     }
 
+    /**
+     * changes how many days before expiration a batch starts alerting, never below zero
+     * @param value the new number of days
+     */
     fun onExpiryAlertDaysChange(value: Int) {
         draft.value = draft.value.copy(expiryAlertDays = value.coerceAtLeast(0))
     }
 
+    /**
+     * appends an empty batch row to the form
+     */
     fun addBatch() {
         draft.value = draft.value.copy(batches = draft.value.batches + BatchDraft())
     }
 
+    /**
+     * steps the quantity of one batch, never below zero
+     * @param index the row in the form, not the stored batch
+     * @param delta how much to add or remove
+     */
     fun onBatchQuantityChange(index: Int, delta: Int) {
         updateBatchAt(index) { it.copy(quantity = (it.quantity + delta).coerceAtLeast(0)) }
     }
@@ -113,6 +146,10 @@ class ProductEditViewModel(
         updateBatchAt(index) { it.copy(expirationDate = expirationDate) }
     }
 
+    /**
+     * writes the product and then its batches, a new product needs its id before the batches can
+     * be attached to it
+     */
     fun save() {
         val state = draft.value
         if (!state.canSave) return
@@ -148,6 +185,10 @@ class ProductEditViewModel(
         }
     }
 
+    /**
+     * soft deletes the product; its batches are left in the database, they stop showing because
+     * the product they belong to is gone
+     */
     fun delete() {
         val id = loadedProduct?.id ?: return
         viewModelScope.launch {
@@ -156,6 +197,12 @@ class ProductEditViewModel(
         }
     }
 
+    /**
+     * writes one form batch into the stock: a new batch only if it holds quantity, a stored batch
+     * emptied to zero is deleted, and an existing one changes only the field that moved
+     * @param productId the product owning the batch
+     * @param batch the batch as it is in the form
+     */
     private suspend fun applyBatch(productId: String, batch: BatchDraft) {
         val storedId = batch.batchId
         if (storedId == null) {
@@ -185,6 +232,10 @@ class ProductEditViewModel(
         draft.value = draft.value.copy(batches = batches.toMutableList().also { it[index] = change(it[index]) })
     }
 
+    /**
+     * reads a stored batch as a row of the form, the quantity loses its decimals because the
+     * editor steps by one
+     */
     private fun InventoryBatch.asDraft(): BatchDraft =
         BatchDraft(batchId = id, quantity = quantity.toInt(), expirationDate = expirationDate)
 }

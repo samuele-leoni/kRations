@@ -23,6 +23,11 @@ import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Add
 import com.composables.icons.materialsymbols.rounded.Remove
 
+/**
+ * the minus, the value and the plus of a quantity: the number is never typed, it only moves one
+ * step at a time, and where it stops is decided by who calls onDecrease and onIncrease
+ * @param value the quantity as it should be shown
+ */
 @Composable
 fun QuantityStepper(
     value: String,
@@ -57,6 +62,9 @@ fun QuantityStepper(
     }
 }
 
+/**
+ * one of the two round buttons of the stepper
+ */
 @Composable
 private fun StepperButton(
     icon: ImageVector,

@@ -27,6 +27,12 @@ import com.composables.icons.materialsymbols.rounded.Arrow_back
 import com.composables.icons.materialsymbols.rounded.Arrow_drop_down
 import com.composables.icons.materialsymbols.rounded.Delete
 
+/**
+ * the header of an editor: back on the left, delete on the right, and an empty box of the same
+ * size when there is nothing to delete so the title keeps its place
+ * @param canDelete whether the loaded record can be deleted
+ * @param deleteContentDescription what the delete button says to accessibility services
+ */
 @Composable
 fun EditHeader(
     title: String,
@@ -54,6 +60,11 @@ fun EditHeader(
     )
 }
 
+/**
+ * a label with its value on the same line, the rounded row the editors are built from
+ * @param label the name of the field
+ * @param value the widget holding the value, aligned to the right
+ */
 @Composable
 fun EditField(
     label: String,
@@ -82,6 +93,9 @@ fun EditField(
     }
 }
 
+/**
+ * the raised rounded surface the values of the editor rows sit on
+ */
 @Composable
 fun Pill(
     modifier: Modifier = Modifier,
@@ -101,6 +115,10 @@ fun Pill(
     }
 }
 
+/**
+ * a value typed straight inside the pill, with no box around it, the placeholder stands in while
+ * the value is empty
+ */
 @Composable
 fun EditablePillValue(
     value: String,
@@ -131,6 +149,11 @@ fun EditablePillValue(
     )
 }
 
+/**
+ * a value that is picked instead of typed, the arrow says it opens something
+ * @param text the current value
+ * @param onClick opens the picker
+ */
 @Composable
 fun SelectPill(
     text: String,

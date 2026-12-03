@@ -45,6 +45,13 @@ import com.example.krations.inventory.ui.common.AddProductButton
 import com.example.krations.inventory.ui.common.inventoryIcon
 import com.example.krations.inventory.ui.state.InventoryUiState
 
+/**
+ * the inventory screen: the search field, the category chips and one card per product, with the
+ * button that opens the editor of a new one
+ * @param uiState the products, the categories and the expired quantities to show
+ * @param onEditProduct opens the editor, receives the product id of the tapped card
+ * @param onManageCategories opens the category screens
+ */
 @Composable
 fun InventoryContent(
     uiState: InventoryUiState,
@@ -109,6 +116,10 @@ fun InventoryContent(
     }
 }
 
+/**
+ * the filter row: one chip per category plus All, No category, and a chip that opens the category
+ * screens instead of filtering
+ */
 @Composable
 private fun CategoryChipsRow(
     categories: List<Category>,
@@ -157,6 +168,11 @@ private fun CategoryChipsRow(
     }
 }
 
+/**
+ * one product of the list: icon, name, total quantity and its stock status
+ * @param expiredQuantity how much of the product is already expired, which colors the quantity
+ * line when there is any
+ */
 @Composable
 private fun ProductCard(product: Product, expiredQuantity: Double, onClick: () -> Unit) {
     AppCard(
@@ -194,6 +210,10 @@ private fun ProductCard(product: Product, expiredQuantity: Double, onClick: () -
     }
 }
 
+/**
+ * the round badge of a product with the status written under it: a tick when the stock is fine,
+ * a cross when it has to be bought again
+ */
 @Composable
 private fun StockStatusIndicator(status: StockStatus) {
     val colors = MaterialTheme.colorScheme

@@ -24,6 +24,13 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock.System.now
 
+/**
+ * the inventory screen state: the filters the user picks and the products, categories and expired
+ * quantities that go with them
+ * @param productRepository source of the filtered products
+ * @param categoryRepository source of the categories shown in the filter row
+ * @param expiringItemsRepository source of the expired quantities
+ */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class InventoryViewModel(
     productRepository: ProductRepository,
@@ -46,25 +53,43 @@ class InventoryViewModel(
             .mapValues { (_, batches) -> batches.sumOf { it.quantity } }
     }
 
+    /**
+     * changes the text of the search field
+     * @param query what was typed, trimmed before it reaches the query
+     */
     fun onSearchQueryChange(query: String) {
         searchQuery.value = query
     }
 
+    /**
+     * adds or removes a category in the filter row, an empty selection means no category filter
+     * @param categoryId the category tapped
+     */
     fun onCategoryToggled(categoryId: String) {
         selectedCategoryIds.update { current ->
             if (categoryId in current) current - categoryId else current + categoryId
         }
     }
 
+    /**
+     * includes or drops the products that have no category
+     */
     fun onUncategorizedToggled() {
         uncategorizedSelected.update { current -> !current }
     }
 
+    /**
+     * drops every filter, the row goes back to All
+     */
     fun onFiltersCleared() {
         selectedCategoryIds.value = emptySet()
         uncategorizedSelected.value = false
     }
 
+    /**
+     * the products of the current selection, the text is debounced so typing does not restart the
+     * query on every keystroke
+     */
     private val products =
         combine(
             searchQuery,
@@ -78,6 +103,10 @@ class InventoryViewModel(
                 productRepository.observeProducts(query, categoryIds, uncategorized)
             }
 
+    /**
+     * what the screen shows, rebuilt whenever a filter, a product, a category or an expired
+     * quantity changes
+     */
     val uiState: StateFlow<InventoryUiState> = combine(
         products,
         categoryRepository.observeCategories(),
@@ -100,6 +129,9 @@ class InventoryViewModel(
         initialValue = InventoryUiState(),
     )
 
+    /**
+     * the three filters folded into one value, so they are debounced and queried together
+     */
     private data class Filters(
         val query: String,
         val categoryIds: Set<String>,

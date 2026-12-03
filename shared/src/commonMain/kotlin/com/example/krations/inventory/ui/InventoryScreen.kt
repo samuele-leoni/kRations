@@ -7,6 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * the inventory tab, hosts [InventoryContent] with the filters held by [InventoryViewModel]
+ */
 @Composable
 fun InventoryScreen(
     onAddProduct: () -> Unit,

@@ -23,6 +23,10 @@ import com.composables.icons.materialsymbols.rounded.Soap
 import com.composables.icons.materialsymbols.rounded.Water_drop
 import com.composables.icons.materialsymbols.rounded.Wine_bar
 
+/**
+ * the icon of a product or category that has none, and the one shown for a name this map does
+ * not know
+ */
 const val defaultIconName: String = "inventory_2"
 
 // Categories store an icon by name, so this map is both the set a user can choose from and the set
@@ -50,9 +54,21 @@ private val inventoryIcons: Map<String, ImageVector> = mapOf(
     "pet_supplies" to MaterialSymbols.Rounded.Pet_supplies,
 )
 
+/**
+ * the icons a user can choose, in the order the picker shows them
+ */
 val selectableIconNames: List<String> = inventoryIcons.keys.toList()
 
+/**
+ * draws the icon of a stored name
+ * @param iconName the name saved on the product or the category, null when there is none
+ * @return the matching icon, the default one when the name is unknown
+ */
 fun inventoryIcon(iconName: String?): ImageVector = inventoryIcons[iconName] ?: inventoryIcons.getValue(defaultIconName)
 
+/**
+ * turns a stored icon name into words for the picker, rice_bowl becomes Rice Bowl
+ * @param iconName the name saved on the category
+ */
 fun iconLabel(iconName: String): String =
     iconName.split('_').joinToString(separator = " ") { part -> part.replaceFirstChar(Char::uppercaseChar) }
