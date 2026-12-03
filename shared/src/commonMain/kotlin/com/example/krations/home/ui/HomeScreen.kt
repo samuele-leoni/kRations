@@ -7,6 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * the home tab, hosts [HomeContent] with the state produced by [HomeViewModel]
+ * @param onEditProduct opens the product editor, receives the product id of the tapped card
+ */
 @Composable
 fun HomeScreen(
     onAddProduct: () -> Unit,
