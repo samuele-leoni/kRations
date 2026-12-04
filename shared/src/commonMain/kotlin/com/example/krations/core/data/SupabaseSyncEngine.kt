@@ -42,6 +42,7 @@ class SupabaseSyncEngine(
             "A signed-in user is required to synchronize"
         }
         val pendingAtStart = pendingSyncDao.getPending(ownerUserId)
+        println("sync: pass started, ${pendingAtStart.size} local changes queued")
         runStage("categories") { syncCategories(ownerUserId) }
         runStage("products") { syncProducts(ownerUserId) }
         runStage("inventory_batches") { syncInventoryBatches(ownerUserId) }
@@ -54,6 +55,7 @@ class SupabaseSyncEngine(
                 revision = operation.revision,
             )
         }
+        println("sync: pass finished")
     }
 
     /**
@@ -66,7 +68,7 @@ class SupabaseSyncEngine(
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: Exception) {
-            println("sync stage $name failed: ${error::class.simpleName}: ${error.message}")
+            println("sync: stage $name failed: ${error::class.simpleName}: ${error.message}")
             throw error
         }
     }

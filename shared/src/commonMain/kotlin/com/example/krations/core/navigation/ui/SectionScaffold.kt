@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.example.krations.core.navigation.NavSection
-import com.example.krations.core.data.SyncStatus
+import com.example.krations.core.data.SyncDisplayState
 import com.example.krations.profile.ui.ProfileIcon
 
 /**
@@ -30,10 +30,8 @@ import com.example.krations.profile.ui.ProfileIcon
  * @param onSelectSection switches to another section
  * @param onProfileClick opens the account menu, or the sign in screen when there is no account
  * @param onSyncClick asks for a synchronization now
- * @param isSyncing true while a synchronization is running
- * @param syncStatus how the synchronization stands, shown under the title
- * @param pendingChanges how many local changes are still waiting for Supabase
- * @param syncError the message of a synchronization that did not go through
+ * @param syncState what the header says about the synchronization, read here so every section shows
+ * where the sync stands right now and not when the route was opened
  * @param content the body of the section, already inside the space left by the header and the tabs
  */
 @Composable
@@ -42,13 +40,11 @@ fun SectionScaffold(
     onSelectSection: (NavSection) -> Unit,
     onProfileClick: () -> Unit,
     onSyncClick: () -> Unit,
-    isSyncing: State<Boolean>,
-    syncStatus: SyncStatus = SyncStatus.Idle,
-    pendingChanges: Int = 0,
-    syncError: String? = null,
+    syncState: State<SyncDisplayState>,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val sync = syncState.value
     Scaffold(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -60,9 +56,9 @@ fun SectionScaffold(
             ) {
                 AppHeader(
                     title = section.headerTitle,
-                    syncStatus = syncStatus,
-                    pendingChanges = pendingChanges,
-                    syncError = syncError,
+                    syncStatus = sync.status,
+                    pendingChanges = sync.pendingChanges,
+                    syncError = sync.error,
                     navigationIcon = {
                         IconButton(
                             onClick = onProfileClick,
@@ -74,7 +70,7 @@ fun SectionScaffold(
                         }
                     },
                     actions = {
-                        SyncAction(onClick = onSyncClick, isSyncing = isSyncing)
+                        SyncAction(onClick = onSyncClick, syncing = sync.syncing)
                     },
                 )
             }

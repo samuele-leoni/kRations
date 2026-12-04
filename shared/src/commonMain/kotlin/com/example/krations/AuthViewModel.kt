@@ -232,25 +232,36 @@ class AuthViewModel(
                     )
                 }
             } finally {
-                // a change queued during this pass, or rows still sitting in the outbox, need one
-                // more pass: the queue is re-read instead of trusting the flag set by the triggers
-                val queueStillOpen = succeeded &&
-                    (syncRequestedWhileRunning || pendingSyncDao.getPendingCount(userId) > 0)
+                val requestedDuringPass = syncRequestedWhileRunning
                 syncRequestedWhileRunning = false
+                // the flag comes down first, and the "Syncing" label with it: the line under the title
+                // is drawn from syncStatus, so a pass that is over must never leave it at Syncing,
+                // which is what kept the spinner on screen while nothing was running
+                _uiState.update {
+                    it.copy(
+                        syncing = false,
+                        syncStatus = if (it.syncStatus == SyncStatus.Syncing) {
+                            SyncStatus.Idle
+                        } else {
+                            it.syncStatus
+                        },
+                    )
+                }
                 syncJob = null
-                _uiState.update { it.copy(syncing = false) }
-                if (queueStillOpen) synchronizeNow()
+                // a change queued during this pass, or rows still sitting in the outbox, need one more
+                // pass: the queue is re-read instead of trusting the flag the triggers set
+                val queued = runCatching { pendingSyncDao.getPendingCount(userId) }.getOrDefault(0)
+                if (succeeded && (requestedDuringPass || queued > 0)) synchronizeNow()
             }
         }
         // a pass that outlives its own timeout must not hold the status hostage: the spinner and the
         // disabled button would never come back, and no later change would be pushed
         viewModelScope.launch {
             delay(syncTimeout + 5.seconds)
-            val job = syncJob ?: return@launch
-            if (!job.isActive) return@launch
-            println("synchronization is still running after ${syncTimeout + 5.seconds}, giving up on it")
+            if (!_uiState.value.syncing) return@launch
+            println("synchronization is still marked running after ${syncTimeout + 5.seconds}, giving up on it")
+            syncJob?.cancel()
             syncJob = null
-            job.cancel()
             _uiState.update {
                 it.copy(
                     syncing = false,

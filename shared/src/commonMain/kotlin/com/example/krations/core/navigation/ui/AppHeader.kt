@@ -12,7 +12,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -106,15 +105,14 @@ fun AppHeader(
  * the button that asks for a synchronization now: while one is running it shows a spinner and is
  * disabled, so a second one cannot start on top of it
  * @param onClick starts a synchronization
- * @param isSyncing whether a synchronization is running right now
+ * @param syncing whether a synchronization is running right now
  */
 @Composable
 fun SyncAction(
     onClick: () -> Unit,
-    isSyncing: State<Boolean>,
+    syncing: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val syncing = isSyncing.value
     IconButton(
         onClick = onClick,
         enabled = !syncing,
