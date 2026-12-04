@@ -21,18 +21,21 @@ import com.example.krations.inventory.data.local.entity.ProductEntity
 import com.example.krations.shoppinglist.data.local.dao.ShoppingListItemDao
 import com.example.krations.shoppinglist.data.local.entity.ShoppingListItemEntity
 
+// Stores local app data and the sync outbox; schema changes are tracked with Room migrations.
 @Database(
     entities = [
         ShoppingListItemEntity::class,
         ProductEntity::class,
         CategoryEntity::class,
         InventoryBatchEntity::class,
+        PendingSyncOperation::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = AppMigration2To3::class),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -46,6 +49,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun inventoryBatchDao(): InventoryBatchDao
 
     abstract fun localDataOwnershipDao(): LocalDataOwnershipDao
+
+    abstract fun pendingSyncDao(): PendingSyncDao
 }
 
 @Dao
@@ -62,12 +67,17 @@ interface LocalDataOwnershipDao {
     @Query("UPDATE CategoryEntity SET ownerUserId = :newOwnerUserId WHERE ownerUserId = :localOwnerUserId")
     suspend fun moveCategories(localOwnerUserId: String, newOwnerUserId: String)
 
+    @Query("UPDATE PendingSyncOperation SET ownerUserId = :newOwnerUserId WHERE ownerUserId = :localOwnerUserId")
+    suspend fun movePendingOperations(localOwnerUserId: String, newOwnerUserId: String)
+
+    // Transfer every local entity and its pending sync operation together, before remote sync begins.
     @Transaction
     suspend fun moveLocalDataTo(newOwnerUserId: String) {
         moveCategories(LOCAL_OWNER_USER_ID, newOwnerUserId)
         moveProducts(LOCAL_OWNER_USER_ID, newOwnerUserId)
         moveInventoryBatches(LOCAL_OWNER_USER_ID, newOwnerUserId)
         moveShoppingListItems(LOCAL_OWNER_USER_ID, newOwnerUserId)
+        movePendingOperations(LOCAL_OWNER_USER_ID, newOwnerUserId)
     }
 
     private companion object {
@@ -75,6 +85,7 @@ interface LocalDataOwnershipDao {
     }
 }
 
+// Validates the signed-in owner and delegates the atomic local ownership transfer.
 class LocalDataOwnershipMigrator(private val ownershipDao: LocalDataOwnershipDao) {
     suspend fun moveLocalDataTo(userId: String) {
         require(userId.isNotBlank()) { "Cannot assign local data to a blank user id" }

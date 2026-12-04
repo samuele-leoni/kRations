@@ -2,6 +2,7 @@ package com.example.krations.home.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
+import com.example.krations.core.data.SyncStatus
 import com.example.krations.core.navigation.AppNavigation
 import com.example.krations.core.navigation.rememberAppNavigationState
 
@@ -10,6 +11,9 @@ fun HomeScreen(
     onProfileClick: () -> Unit,
     onSyncClick: () -> Unit,
     isSyncing: Boolean,
+    syncStatus: SyncStatus,
+    pendingChanges: Int,
+    syncError: String?,
 ) {
     val navigationState = rememberAppNavigationState()
     val syncingState = rememberUpdatedState(isSyncing)
@@ -19,5 +23,8 @@ fun HomeScreen(
         onProfileClick = onProfileClick,
         onSyncClick = onSyncClick,
         isSyncing = syncingState,
+        syncStatus = syncStatus,
+        pendingChanges = pendingChanges,
+        syncError = syncError,
     )
 }

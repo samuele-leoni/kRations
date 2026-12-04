@@ -14,3 +14,7 @@ class CurrentUserProvider {
         mutableUserId.value = userId?.takeIf(String::isNotBlank) ?: LOCAL_USER_ID
     }
 }
+
+interface ConnectivityMonitor {
+    val isOnline: StateFlow<Boolean>
+}

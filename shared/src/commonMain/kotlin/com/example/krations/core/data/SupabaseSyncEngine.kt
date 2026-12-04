@@ -1,5 +1,6 @@
 package com.example.krations.core.data
 
+import com.example.krations.core.database.PendingSyncDao
 import com.example.krations.inventory.data.local.dao.CategoryDao
 import com.example.krations.inventory.data.local.dao.InventoryBatchDao
 import com.example.krations.inventory.data.local.dao.ProductDao
@@ -10,10 +11,14 @@ import com.example.krations.shoppinglist.data.local.dao.ShoppingListItemDao
 import com.example.krations.shoppinglist.data.local.entity.ShoppingListItemEntity
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.realtime.selectAsFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Instant
@@ -26,19 +31,53 @@ class SupabaseSyncEngine(
     private val productDao: ProductDao,
     private val inventoryBatchDao: InventoryBatchDao,
     private val shoppingListDao: ShoppingListItemDao,
+    private val pendingSyncDao: PendingSyncDao,
 ) {
     private val mutex = Mutex()
 
+    // Serialize full syncs and remove only queued revisions that stayed unchanged during reconciliation.
     suspend fun synchronize(ownerUserId: String) = mutex.withLock {
         require(ownerUserId.isNotBlank() && ownerUserId != LOCAL_USER_ID) {
             "A signed-in user is required to synchronize"
         }
+        val pendingAtStart = pendingSyncDao.getPending(ownerUserId)
         syncCategories(ownerUserId)
         syncProducts(ownerUserId)
         syncInventoryBatches(ownerUserId)
         syncShoppingListItems(ownerUserId)
+        pendingAtStart.forEach { operation ->
+            pendingSyncDao.removeIfUnchanged(
+                ownerUserId = operation.ownerUserId,
+                entityType = operation.entityType,
+                entityId = operation.entityId,
+                revision = operation.revision,
+            )
+        }
     }
 
+    // Subscribe to this account's rows; snapshots and remote changes signal the caller to reconcile.
+    @OptIn(io.github.jan.supabase.annotations.SupabaseExperimental::class)
+    fun observeRemoteChanges(ownerUserId: String): Flow<Unit> = merge(
+        supabase.from("categories").selectAsFlow(
+            primaryKey = CategoryRecord::id,
+            channelName = "krations-categories-$ownerUserId",
+        ) { eq("owner_user_id", ownerUserId) }.map { Unit },
+        supabase.from("products").selectAsFlow(
+            primaryKey = ProductRecord::id,
+            channelName = "krations-products-$ownerUserId",
+        ) { eq("owner_user_id", ownerUserId) }.map { Unit },
+        supabase.from("inventory_batches").selectAsFlow(
+            primaryKey = InventoryBatchRecord::id,
+            channelName = "krations-batches-$ownerUserId",
+        ) { eq("owner_user_id", ownerUserId) }.map { Unit },
+        supabase.from("shopping_list_items").selectAsFlow(
+            primaryKey = ShoppingListItemRecord::id,
+            channelName = "krations-shopping-$ownerUserId",
+        ) { eq("owner_user_id", ownerUserId) }.map { Unit },
+    )
+
+    // Merge local and remote rows by ID, copying the newer updatedAt version to the other side.
+    // Products, batches, and shopping list items use the same reconciliation rule below.
     private suspend fun syncCategories(ownerUserId: String) {
         val local = categoryDao.getRowsForSync(ownerUserId).associateBy { it.id }
         val remote = supabase.from("categories").select {
@@ -127,6 +166,7 @@ class SupabaseSyncEngine(
         if (remoteWrites.isNotEmpty()) supabase.from("shopping_list_items").upsert(remoteWrites)
     }
 
+    // Compare parsed instants when possible; fall back to string ordering if parsing fails.
     private fun isNewer(localUpdatedAt: String, remoteUpdatedAt: String): Boolean =
         runCatching { Instant.parse(localUpdatedAt) > Instant.parse(remoteUpdatedAt) }
             .getOrElse { localUpdatedAt > remoteUpdatedAt }

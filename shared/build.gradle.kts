@@ -89,6 +89,7 @@ kotlin {
             // Supabase
             implementation(libs.supabase.auth)
             implementation(libs.supabase.postgrest)
+            implementation(libs.supabase.realtime)
 
             // Icons
             implementation(libs.icons.material.symbols.rounded.cmp)

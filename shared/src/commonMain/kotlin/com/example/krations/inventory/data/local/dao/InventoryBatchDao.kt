@@ -26,6 +26,16 @@ interface InventoryBatchDao {
     @Query("SELECT * FROM InventoryBatchEntity WHERE ownerUserId = :ownerUserId")
     suspend fun getRowsForSync(ownerUserId: String): List<InventoryBatchEntity>
 
+    @Query(
+        "SELECT * FROM InventoryBatchEntity WHERE productId = :productId AND ownerUserId = :ownerUserId " +
+            "AND expirationDate IS :expirationDate AND deletedAt IS NULL ORDER BY createdAt ASC LIMIT 1",
+    )
+    suspend fun getBatchForProductExpiration(
+        productId: String,
+        ownerUserId: String,
+        expirationDate: String?,
+    ): InventoryBatchEntity?
+
     @Upsert
     suspend fun upsertRowsForSync(rows: List<InventoryBatchEntity>)
 

@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import com.example.krations.core.data.SyncStatus
 import com.example.krations.core.navigation.ui.SectionScaffold
 import com.example.krations.inventory.ui.InventoryScreen
 import com.example.krations.inventory.ui.category.CategoryEditScreen
@@ -19,6 +20,9 @@ fun AppNavigation(
     onProfileClick: () -> Unit,
     onSyncClick: () -> Unit,
     isSyncing: State<Boolean>,
+    syncStatus: SyncStatus,
+    pendingChanges: Int,
+    syncError: String?,
     modifier: Modifier = Modifier,
 ) {
     NavDisplay(
@@ -34,6 +38,9 @@ fun AppNavigation(
                         onProfileClick = onProfileClick,
                         onSyncClick = onSyncClick,
                         isSyncing = isSyncing,
+                        syncStatus = syncStatus,
+                        pendingChanges = pendingChanges,
+                        syncError = syncError,
                         content = {},
                     )
                 }
@@ -45,6 +52,9 @@ fun AppNavigation(
                         onProfileClick = onProfileClick,
                         onSyncClick = onSyncClick,
                         isSyncing = isSyncing,
+                        syncStatus = syncStatus,
+                        pendingChanges = pendingChanges,
+                        syncError = syncError,
                     ) {
                         InventoryScreen(
                             onAddProduct = { state.push(AppRoute.AddProduct) },
@@ -61,6 +71,9 @@ fun AppNavigation(
                         onProfileClick = onProfileClick,
                         onSyncClick = onSyncClick,
                         isSyncing = isSyncing,
+                        syncStatus = syncStatus,
+                        pendingChanges = pendingChanges,
+                        syncError = syncError,
                     ) {
                         ShoppingListScreen(modifier = Modifier.fillMaxSize())
                     }
