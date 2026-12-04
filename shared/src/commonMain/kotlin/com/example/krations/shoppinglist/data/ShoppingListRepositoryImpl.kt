@@ -84,14 +84,20 @@ class ShoppingListRepositoryImpl(
         pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, id, timestamp)
     }
 
-    override suspend fun deletePurchasedItems() {
+    /**
+     * hides the items of a confirmed bulk action and queues every one of them, so the removal reaches
+     * the account instead of walking back in on the next reconciliation
+     */
+    override suspend fun deleteItems(ids: List<String>) {
+        if (ids.isEmpty()) return
         val userId = currentUserProvider.userId.value
-        val ids = dao.getRowsForSync(userId)
-            .filter { it.isPurchased && it.deletedAt == null }
-            .map { it.id }
         val timestamp = now().toString()
-        dao.deletePurchasedItems(timestamp, userId)
-        // Queue every purchased item marked for bulk deletion.
+        dao.deleteItems(
+            ids = ids,
+            deletedAt = timestamp,
+            updatedAt = timestamp,
+            ownerUserId = userId,
+        )
         ids.forEach { pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, it, timestamp) }
     }
 
@@ -102,15 +108,6 @@ class ShoppingListRepositoryImpl(
         dao.setPurchased(id, timestamp, userId)
         // Queue the updated purchase state for remote synchronization.
         pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, id, timestamp)
-    }
-
-    override suspend fun setAllItemsPurchased() {
-        val userId = currentUserProvider.userId.value
-        val ids = dao.getRowsForSync(userId).filter { it.deletedAt == null }.map { it.id }
-        val timestamp = now().toString()
-        dao.setPurchasedAll(timestamp, userId)
-        // Queue every item whose purchase state changed in the bulk update.
-        ids.forEach { pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, it, timestamp) }
     }
 
     private companion object {
