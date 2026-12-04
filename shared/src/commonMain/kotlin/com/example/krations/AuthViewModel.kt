@@ -297,6 +297,7 @@ class AuthViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null, message = null) }
             runCatching { supabase.auth.signOut() }.onFailure { error ->
+                println("sign out failed: ${error::class.simpleName}: ${error.message}")
                 _uiState.update {
                     it.copy(loading = false, error = "Could not sign out. Please try again.")
                 }

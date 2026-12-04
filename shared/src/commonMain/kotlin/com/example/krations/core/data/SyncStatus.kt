@@ -18,8 +18,8 @@ enum class SyncStatus {
  * @param error the words of a pass that did not go through
  */
 data class SyncDisplayState(
-    val syncing: Boolean = false,
-    val status: SyncStatus = SyncStatus.Idle,
-    val pendingChanges: Int = 0,
-    val error: String? = null,
+    val syncing: Boolean,
+    val status: SyncStatus,
+    val pendingChanges: Int,
+    val error: String?,
 )
