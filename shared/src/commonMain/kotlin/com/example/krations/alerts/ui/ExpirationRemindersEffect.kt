@@ -15,6 +15,10 @@ import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
 import kotlin.time.Clock.System.now
 
+/**
+ * asks for the notification permission, then every time the batches change it reschedules
+ * the expiration notifications and adds the expiring items to the shopping list
+ */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun ExpirationRemindersEffect() {

@@ -1,6 +1,8 @@
 package com.example.krations.shoppinglist.data
 
 import com.example.krations.core.data.CurrentUserProvider
+import com.example.krations.core.database.PendingSyncDao
+import com.example.krations.core.database.SyncEntityType
 import com.example.krations.shoppinglist.data.local.dao.ShoppingListItemDao
 import com.example.krations.shoppinglist.data.local.entity.ShoppingListItemEntity
 import com.example.krations.shoppinglist.domain.ShoppingListRepository
@@ -16,6 +18,7 @@ import kotlin.uuid.Uuid
 class ShoppingListRepositoryImpl(
     private val dao: ShoppingListItemDao,
     private val currentUserProvider: CurrentUserProvider,
+    private val pendingSyncDao: PendingSyncDao,
 ) : ShoppingListRepository {
     override fun observeItems(): Flow<List<ShoppingListItem>> =
         currentUserProvider.userId.flatMapLatest { userId ->
@@ -28,27 +31,30 @@ class ShoppingListRepositoryImpl(
     override suspend fun addItem(
         name: String, quantityNeeded: Double, unit: String, productId: String?
     ) = now().toString().let { timestamp ->
-        dao.insertItem(
-            ShoppingListItemEntity(
-                id = Uuid.random().toString(),
-                productId = productId,
-                name = name,
-                quantityNeeded = quantityNeeded,
-                unit = unit,
-                isPurchased = false,
-                purchasedQuantity = 0.0,
-                purchasedAt = null,
-                deletedAt = null,
-                createdAt = timestamp,
-                updatedAt = timestamp,
-                ownerUserId = currentUserProvider.userId.value,
-            )
+        val userId = currentUserProvider.userId.value
+        val item = ShoppingListItemEntity(
+            id = Uuid.random().toString(),
+            productId = productId,
+            name = name,
+            quantityNeeded = quantityNeeded,
+            unit = unit,
+            isPurchased = false,
+            purchasedQuantity = 0.0,
+            purchasedAt = null,
+            deletedAt = null,
+            createdAt = timestamp,
+            updatedAt = timestamp,
+            ownerUserId = userId,
         )
+        dao.insertItem(item)
+        // Queue the new local list item for remote synchronization.
+        pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, item.id, timestamp)
     }
 
     override suspend fun updateItem(item: ShoppingListItem) {
         val userId = currentUserProvider.userId.value
         val existing = dao.getItemById(item.id, userId) ?: return
+        val timestamp = now().toString()
         dao.updateItem(
             existing.copy(
                 productId = item.productId,
@@ -58,26 +64,52 @@ class ShoppingListRepositoryImpl(
                 isPurchased = item.isPurchased,
                 purchasedQuantity = item.purchasedQuantity,
                 purchasedAt = item.purchasedAt,
-                updatedAt = now().toString(),
+                updatedAt = timestamp,
             )
         )
+        // Queue the updated item so its latest state reaches Supabase.
+        pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, item.id, timestamp)
     }
 
     override suspend fun deleteItem(id: String) = now().toString().let { timestamp ->
+        val userId = currentUserProvider.userId.value
+        if (dao.getItemById(id, userId) == null) return@let
         dao.deleteItem(
             deletedAt = timestamp,
             updatedAt = timestamp,
             id = id,
-            ownerUserId = currentUserProvider.userId.value,
+            ownerUserId = userId,
         )
+        // Queue the soft delete so it propagates to Supabase.
+        pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, id, timestamp)
     }
 
-    override suspend fun deletePurchasedItems() =
-        dao.deletePurchasedItems(now().toString(), currentUserProvider.userId.value)
+    override suspend fun deletePurchasedItems() {
+        val userId = currentUserProvider.userId.value
+        val ids = dao.getRowsForSync(userId)
+            .filter { it.isPurchased && it.deletedAt == null }
+            .map { it.id }
+        val timestamp = now().toString()
+        dao.deletePurchasedItems(timestamp, userId)
+        // Queue every purchased item marked for bulk deletion.
+        ids.forEach { pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, it, timestamp) }
+    }
 
-    override suspend fun setItemPurchased(id: String) =
-        dao.setPurchased(id, now().toString(), currentUserProvider.userId.value)
+    override suspend fun setItemPurchased(id: String) {
+        val userId = currentUserProvider.userId.value
+        if (dao.getItemById(id, userId) == null) return
+        val timestamp = now().toString()
+        dao.setPurchased(id, timestamp, userId)
+        // Queue the updated purchase state for remote synchronization.
+        pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, id, timestamp)
+    }
 
-    override suspend fun setAllItemsPurchased() =
-        dao.setPurchasedAll(now().toString(), currentUserProvider.userId.value)
+    override suspend fun setAllItemsPurchased() {
+        val userId = currentUserProvider.userId.value
+        val ids = dao.getRowsForSync(userId).filter { it.deletedAt == null }.map { it.id }
+        val timestamp = now().toString()
+        dao.setPurchasedAll(timestamp, userId)
+        // Queue every item whose purchase state changed in the bulk update.
+        ids.forEach { pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, it, timestamp) }
+    }
 }

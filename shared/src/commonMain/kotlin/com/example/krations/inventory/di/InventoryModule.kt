@@ -12,7 +12,7 @@ import org.koin.dsl.module
  * the inventory repositories, one shared instance each
  */
 val inventoryModule = module {
-    single<ProductRepository> { ProductRepositoryImpl(get(), get()) }
-    single<CategoryRepository> { CategoryRepositoryImpl(get(), get()) }
-    single<InventoryBatchRepository> { InventoryBatchRepositoryImpl(get(), get(), get()) }
+    single<ProductRepository> { ProductRepositoryImpl(get(), get(), get()) }
+    single<CategoryRepository> { CategoryRepositoryImpl(get(), get(), get()) }
+    single<InventoryBatchRepository> { InventoryBatchRepositoryImpl(get(), get(), get(), get()) }
 }

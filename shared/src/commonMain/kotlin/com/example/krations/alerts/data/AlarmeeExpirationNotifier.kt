@@ -10,10 +10,18 @@ import com.tweener.alarmee.model.AndroidNotificationPriority
 import com.tweener.alarmee.model.IosNotificationConfiguration
 import kotlinx.datetime.LocalDateTime
 
+/**
+ * schedules and cancels the expiration notifications with Alarmee, one for each batch
+ */
 class AlarmeeExpirationNotifier(
     private val alarmeeService: AlarmeeService,
 ) : ExpirationNotifier {
 
+    /**
+     * schedules the notification of the batch, using the batch id as uuid
+     * @param item the expiring item
+     * @param expirationReminderDate the date of the notification
+     */
     override fun schedule(item: ExpiringItem, expirationReminderDate: LocalDateTime) {
         alarmeeService.local.schedule(
             alarmee = Alarmee(

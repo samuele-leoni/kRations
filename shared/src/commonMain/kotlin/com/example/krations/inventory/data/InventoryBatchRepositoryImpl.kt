@@ -1,6 +1,8 @@
 package com.example.krations.inventory.data
 
 import com.example.krations.core.data.CurrentUserProvider
+import com.example.krations.core.database.PendingSyncDao
+import com.example.krations.core.database.SyncEntityType
 import com.example.krations.inventory.data.local.dao.InventoryBatchDao
 import com.example.krations.inventory.data.local.dao.ProductDao
 import com.example.krations.inventory.data.local.entity.InventoryBatchEntity
@@ -24,6 +26,7 @@ class InventoryBatchRepositoryImpl(
     private val batchDao: InventoryBatchDao,
     private val productDao: ProductDao,
     private val currentUserProvider: CurrentUserProvider,
+    private val pendingSyncDao: PendingSyncDao,
 ) : InventoryBatchRepository {
 
     override fun observeBatches(productId: String): Flow<List<InventoryBatch>> =
@@ -83,6 +86,8 @@ class InventoryBatchRepositoryImpl(
                 deletedAt = null,
             ),
         )
+        // Queue the new product before its initial stock batch is added and queued.
+        pendingSyncDao.enqueue(userId, SyncEntityType.PRODUCT, productId, timestamp)
         addToStock(productId, quantity, expirationDate, timestamp, userId)
         return AddQuantityResult.Created(productId)
     }
@@ -92,28 +97,43 @@ class InventoryBatchRepositoryImpl(
         val userId = currentUserProvider.userId.value
         if (productDao.getProductById(productId, userId) == null) return
 
-        insertBatch(productId, quantity, expirationDate, now().toString(), userId)
+        val timestamp = now().toString()
+        val batchId = insertBatch(productId, quantity, expirationDate, timestamp, userId)
+        // Queue the newly inserted batch for remote synchronization.
+        pendingSyncDao.enqueue(userId, SyncEntityType.INVENTORY_BATCH, batchId, timestamp)
     }
 
     override suspend fun setQuantity(batchId: String, quantity: Double) {
         require(quantity >= 0.0) { "setQuantity needs a quantity not lower than zero, got $quantity" }
-        val existing = batchDao.getBatchById(batchId, currentUserProvider.userId.value) ?: return
-        batchDao.updateBatch(existing.copy(quantity = quantity, updatedAt = now().toString()))
+        val userId = currentUserProvider.userId.value
+        val existing = batchDao.getBatchById(batchId, userId) ?: return
+        val timestamp = now().toString()
+        batchDao.updateBatch(existing.copy(quantity = quantity, updatedAt = timestamp))
+        // Queue the batch after changing its quantity.
+        pendingSyncDao.enqueue(userId, SyncEntityType.INVENTORY_BATCH, batchId, timestamp)
     }
 
     override suspend fun updateBatchExpirationDate(batchId: String, expirationDate: String?) {
-        batchDao.getBatchById(batchId, currentUserProvider.userId.value)?.let { existing ->
-            batchDao.updateBatch(existing.copy(expirationDate = expirationDate, updatedAt = now().toString()))
+        val userId = currentUserProvider.userId.value
+        batchDao.getBatchById(batchId, userId)?.let { existing ->
+            val timestamp = now().toString()
+            batchDao.updateBatch(existing.copy(expirationDate = expirationDate, updatedAt = timestamp))
+            // Queue the batch after changing its expiration date.
+            pendingSyncDao.enqueue(userId, SyncEntityType.INVENTORY_BATCH, batchId, timestamp)
         }
     }
 
     override suspend fun deleteBatch(batchId: String) = now().toString().let { timestamp ->
+        val userId = currentUserProvider.userId.value
+        if (batchDao.getBatchById(batchId, userId) == null) return@let
         batchDao.deleteBatch(
             deletedAt = timestamp,
             updatedAt = timestamp,
             id = batchId,
-            ownerUserId = currentUserProvider.userId.value,
+            ownerUserId = userId,
         )
+        // Queue the soft delete so it propagates to Supabase.
+        pendingSyncDao.enqueue(userId, SyncEntityType.INVENTORY_BATCH, batchId, timestamp)
     }
 
     /**
@@ -132,6 +152,7 @@ class InventoryBatchRepositoryImpl(
         timestamp: String,
         userId: String,
     ) {
+        val existing = batchDao.getBatchForProductExpiration(productId, userId, expirationDate)
         val incremented = batchDao.addToBatchQuantity(
             delta = quantity,
             updatedAt = timestamp,
@@ -139,7 +160,15 @@ class InventoryBatchRepositoryImpl(
             ownerUserId = userId,
             expirationDate = expirationDate,
         )
-        if (incremented == 0) insertBatch(productId, quantity, expirationDate, timestamp, userId)
+        val batchId = if (incremented == 0) {
+            insertBatch(productId, quantity, expirationDate, timestamp, userId)
+        } else {
+            existing?.id
+        }
+        if (batchId != null) {
+            // Queue the inserted or incremented stock batch.
+            pendingSyncDao.enqueue(userId, SyncEntityType.INVENTORY_BATCH, batchId, timestamp)
+        }
     }
 
     /**
@@ -156,10 +185,11 @@ class InventoryBatchRepositoryImpl(
         expirationDate: String?,
         timestamp: String,
         userId: String,
-    ) {
+    ): String {
+        val batchId = Uuid.random().toString()
         batchDao.insertBatch(
             InventoryBatchEntity(
-                id = Uuid.random().toString(),
+                id = batchId,
                 ownerUserId = userId,
                 productId = productId,
                 quantity = quantity,
@@ -169,5 +199,6 @@ class InventoryBatchRepositoryImpl(
                 deletedAt = null,
             ),
         )
+        return batchId
     }
 }

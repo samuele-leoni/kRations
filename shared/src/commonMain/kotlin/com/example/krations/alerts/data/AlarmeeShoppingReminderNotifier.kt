@@ -9,6 +9,9 @@ import com.tweener.alarmee.model.AndroidNotificationPriority
 import com.tweener.alarmee.model.IosNotificationConfiguration
 import kotlinx.datetime.LocalDateTime
 
+/**
+ * schedules and cancels the shopping reminder with Alarmee, there is only one reminder at a time
+ */
 class AlarmeeShoppingReminderNotifier(private val alarmeeService: AlarmeeService) :
     ShoppingReminderNotifier {
     override fun schedule(itemNames: List<String>, reminderDate: LocalDateTime) = alarmeeService.local.schedule(
@@ -28,6 +31,7 @@ class AlarmeeShoppingReminderNotifier(private val alarmeeService: AlarmeeService
     override fun cancel() = alarmeeService.local.cancel(uuid = REMINDER_UUID)
 
     private companion object {
+        // fixed uuid, so a new reminder replaces the old one
         private const val REMINDER_UUID = "shopping-reminder"
     }
 }

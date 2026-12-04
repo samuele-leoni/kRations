@@ -1,6 +1,8 @@
 package com.example.krations.inventory.data
 
 import com.example.krations.core.data.CurrentUserProvider
+import com.example.krations.core.database.PendingSyncDao
+import com.example.krations.core.database.SyncEntityType
 import com.example.krations.inventory.data.local.dao.ProductDao
 import com.example.krations.inventory.data.local.entity.ProductEntity
 import com.example.krations.inventory.data.local.entity.ProductWithStock
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.map
 class ProductRepositoryImpl(
     private val productDao: ProductDao,
     private val currentUserProvider: CurrentUserProvider,
+    private val pendingSyncDao: PendingSyncDao,
 ) : ProductRepository {
 
     /**
@@ -56,10 +59,11 @@ class ProductRepositoryImpl(
     ): String {
         val id = Uuid.random().toString()
         val timestamp = now().toString()
+        val userId = currentUserProvider.userId.value
         productDao.insertProduct(
             ProductEntity(
                 id = id,
-                ownerUserId = currentUserProvider.userId.value,
+                ownerUserId = userId,
                 categoryId = categoryId,
                 name = name,
                 description = description,
@@ -72,12 +76,15 @@ class ProductRepositoryImpl(
                 deletedAt = null,
             ),
         )
+        // Queue the new local product for the next Supabase sync.
+        pendingSyncDao.enqueue(userId, SyncEntityType.PRODUCT, id, timestamp)
         return id
     }
 
     override suspend fun updateProduct(product: Product) {
         val userId = currentUserProvider.userId.value
         val existing = productDao.getProductById(product.id, userId)?.product ?: return
+        val timestamp = now().toString()
         productDao.updateProduct(
             existing.copy(
                 categoryId = product.categoryId,
@@ -87,18 +94,24 @@ class ProductRepositoryImpl(
                 unit = product.unit,
                 minQuantity = product.minQuantity,
                 expiryAlertDays = product.expiryAlertDays,
-                updatedAt = now().toString(),
+                updatedAt = timestamp,
             ),
         )
+        // Queue this local update so the remote product receives its latest revision.
+        pendingSyncDao.enqueue(userId, SyncEntityType.PRODUCT, product.id, timestamp)
     }
 
     override suspend fun deleteProduct(id: String) = now().toString().let { timestamp ->
+        val userId = currentUserProvider.userId.value
+        val existing = productDao.getProductById(id, userId) ?: return@let
         productDao.deleteProduct(
             deletedAt = timestamp,
             updatedAt = timestamp,
             id = id,
-            ownerUserId = currentUserProvider.userId.value,
+            ownerUserId = userId,
         )
+        // Queue the soft delete so it propagates to Supabase during reconciliation.
+        pendingSyncDao.enqueue(userId, SyncEntityType.PRODUCT, existing.product.id, timestamp)
     }
 
     private companion object {

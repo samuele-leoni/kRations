@@ -45,6 +45,24 @@ interface InventoryBatchDao {
     suspend fun getRowsForSync(ownerUserId: String): List<InventoryBatchEntity>
 
     /**
+     * the oldest live batch of a product that shares one expiration date, which is the batch new
+     * stock of that product is merged into
+     * @param productId the product the batch belongs to
+     * @param ownerUserId the user owning the batch
+     * @param expirationDate matched as it is, so null looks for the batches that have no date
+     * @return the oldest matching batch, null when the product has no batch with that date
+     */
+    @Query(
+        "SELECT * FROM InventoryBatchEntity WHERE productId = :productId AND ownerUserId = :ownerUserId " +
+            "AND expirationDate IS :expirationDate AND deletedAt IS NULL ORDER BY createdAt ASC LIMIT 1",
+    )
+    suspend fun getBatchForProductExpiration(
+        productId: String,
+        ownerUserId: String,
+        expirationDate: String?,
+    ): InventoryBatchEntity?
+
+    /**
      * writes back rows coming from a replica, their deletion stamps are kept as they are
      */
     @Upsert

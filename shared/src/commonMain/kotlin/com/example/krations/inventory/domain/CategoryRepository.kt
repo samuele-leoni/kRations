@@ -26,22 +26,25 @@ interface CategoryRepository {
     suspend fun getCategory(id: String): Category?
 
     /**
-     * creates a category owned by the current user
+     * creates a category owned by the current user, and queues it for the Supabase sync
      * @param name the category name
      * @param iconName the name of the icon drawn for the category
      */
     suspend fun addCategory(name: String, iconName: String)
 
     /**
-     * overwrites the stored category with the same id
+     * overwrites the stored category with the same id; nothing happens when the category is gone or
+     * owned by someone else
      * @param category the category to save
      */
     suspend fun updateCategory(category: Category)
 
     /**
-     * soft deletes a category, deletion is blocked while the category still holds products
+     * soft deletes a category, deletion is blocked while products stored on this device use it, and
+     * an accepted deletion is queued for the Supabase sync
      * @param id the category id
-     * @return Deleted when the category was removed, Blocked with the number of products holding it back
+     * @return Deleted when the category was removed, including when it was already gone or owned by
+     * someone else and nothing was changed; Blocked with the number of products holding it back
      */
     suspend fun deleteCategory(id: String): DeleteCategoryResult
 }
@@ -57,7 +60,8 @@ sealed interface DeleteCategoryResult {
 
     /**
      * the category was left untouched because products are still assigned to it
-     * @param productCount the number of products assigned to the category
+     * @param productCount how many products assigned to the category are stored on this device,
+     * which is not necessarily the whole inventory of the account
      */
     data class Blocked(val productCount: Int) : DeleteCategoryResult
 }

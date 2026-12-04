@@ -31,7 +31,8 @@ interface ProductRepository {
     suspend fun getProduct(id: String): Product?
 
     /**
-     * creates a product with empty stock owned by the current user
+     * creates a product with empty stock owned by the current user, and queues it for the Supabase
+     * sync
      * @param name the product name
      * @param description optional free text describing the product
      * @param unit the unit quantities of this product are counted in
@@ -50,13 +51,15 @@ interface ProductRepository {
     ): String
 
     /**
-     * overwrites the stored product with the same id, stock is not editable here
+     * overwrites the stored product with the same id, stock is not editable here; nothing happens
+     * when the product is gone or owned by someone else
      * @param product the product to save
      */
     suspend fun updateProduct(product: Product)
 
     /**
-     * soft deletes the product by stamping its deletion time
+     * soft deletes the product by stamping its deletion time, doing nothing when the product is
+     * already gone or owned by someone else
      * @param id the product id
      */
     suspend fun deleteProduct(id: String)

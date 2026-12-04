@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.example.krations.core.navigation.NavSection
+import com.example.krations.core.data.SyncStatus
 import com.example.krations.profile.ui.ProfileIcon
 
 @Composable
@@ -29,6 +30,9 @@ fun SectionScaffold(
     onProfileClick: () -> Unit,
     onSyncClick: () -> Unit,
     isSyncing: State<Boolean>,
+    syncStatus: SyncStatus = SyncStatus.Idle,
+    pendingChanges: Int = 0,
+    syncError: String? = null,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -43,6 +47,9 @@ fun SectionScaffold(
             ) {
                 AppHeader(
                     title = section.headerTitle,
+                    syncStatus = syncStatus,
+                    pendingChanges = pendingChanges,
+                    syncError = syncError,
                     navigationIcon = {
                         IconButton(
                             onClick = onProfileClick,

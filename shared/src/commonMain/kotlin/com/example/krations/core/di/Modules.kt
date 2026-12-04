@@ -34,6 +34,7 @@ import com.tweener.alarmee.createAlarmeeService
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlin.time.Duration.Companion.seconds
@@ -55,6 +56,7 @@ val dataModule = module {
                 host = "auth"
             }
             install(Postgrest)
+            install(Realtime)
         }
     }
     single<AppDatabase> {
@@ -68,9 +70,10 @@ val dataModule = module {
     single { get<AppDatabase>().categoryDao() }
     single { get<AppDatabase>().inventoryBatchDao() }
     single { get<AppDatabase>().localDataOwnershipDao() }
+    single { get<AppDatabase>().pendingSyncDao() }
     single { CurrentUserProvider() }
     single { LocalDataOwnershipMigrator(get()) }
-    single { SupabaseSyncEngine(get(), get(), get(), get(), get()) }
+    single { SupabaseSyncEngine(get(), get(), get(), get(), get(), get()) }
 }
 
 val viewModelModule = module {
@@ -79,7 +82,7 @@ val viewModelModule = module {
     viewModelOf(::CategoryListViewModel)
     viewModelOf(::CategoryEditViewModel)
     viewModelOf(::HomeViewModel)
-    viewModel { AuthViewModel(get(), get(), get(), get()) }
+    viewModel { AuthViewModel(get(), get(), get(), get(), get(), get()) }
 }
 
 val alertsModule = module {

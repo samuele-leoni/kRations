@@ -12,7 +12,7 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 val shoppingListModule = module {
-    single<ShoppingListRepository> { ShoppingListRepositoryImpl(get(), get()) }
+    single<ShoppingListRepository> { ShoppingListRepositoryImpl(get(), get(), get()) }
     viewModelOf(::ShoppingListViewModel)
     factoryOf(::SetItemPurchasedUseCase)
     factoryOf(::AddNeedsRestockItemsUseCase)

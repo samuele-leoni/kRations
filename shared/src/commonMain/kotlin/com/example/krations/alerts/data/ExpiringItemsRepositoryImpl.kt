@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 
+/**
+ * builds the expiring items from the products and their batches
+ */
 class ExpiringItemsRepositoryImpl(
     private val productRepository: ProductRepository,
     private val inventoryBatchRepository: InventoryBatchRepository,
