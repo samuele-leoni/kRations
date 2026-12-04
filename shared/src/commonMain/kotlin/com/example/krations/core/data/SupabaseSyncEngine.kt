@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock.System.now
 import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,10 +42,10 @@ class SupabaseSyncEngine(
             "A signed-in user is required to synchronize"
         }
         val pendingAtStart = pendingSyncDao.getPending(ownerUserId)
-        syncCategories(ownerUserId)
-        syncProducts(ownerUserId)
-        syncInventoryBatches(ownerUserId)
-        syncShoppingListItems(ownerUserId)
+        runStage("categories") { syncCategories(ownerUserId) }
+        runStage("products") { syncProducts(ownerUserId) }
+        runStage("inventory_batches") { syncInventoryBatches(ownerUserId) }
+        runStage("shopping_list_items") { syncShoppingListItems(ownerUserId) }
         pendingAtStart.forEach { operation ->
             pendingSyncDao.removeIfUnchanged(
                 ownerUserId = operation.ownerUserId,
@@ -52,6 +53,21 @@ class SupabaseSyncEngine(
                 entityId = operation.entityId,
                 revision = operation.revision,
             )
+        }
+    }
+
+    /**
+     * runs one table of the reconciliation and names the one that failed: without this a refused row
+     * or a lost connection collapses into a single generic message in the UI and cannot be traced
+     */
+    private suspend fun runStage(name: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            println("sync stage $name failed: ${error::class.simpleName}: ${error.message}")
+            throw error
         }
     }
 
@@ -145,6 +161,12 @@ class SupabaseSyncEngine(
     }
 
     private suspend fun syncShoppingListItems(ownerUserId: String) {
+        // rows the server refuses are repaired before the table is compared: one item without a unit
+        // or with nothing to buy makes the push of the whole table fail, on every pass, and the local
+        // changes would never reach the account anymore
+        val repairedAt = now().toString()
+        shoppingListDao.fillMissingUnits(ownerUserId, repairedAt)
+        shoppingListDao.raiseEmptyQuantities(ownerUserId, repairedAt)
         val local = shoppingListDao.getRowsForSync(ownerUserId).associateBy { it.id }
         val remote = supabase.from("shopping_list_items").select {
             filter { eq("owner_user_id", ownerUserId) }

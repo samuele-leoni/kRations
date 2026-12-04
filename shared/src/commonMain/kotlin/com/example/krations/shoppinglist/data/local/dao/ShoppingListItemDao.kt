@@ -19,6 +19,32 @@ interface ShoppingListItemDao {
     @Query("SELECT * FROM ShoppingListItem WHERE ownerUserId = :ownerUserId")
     suspend fun getRowsForSync(ownerUserId: String): List<ShoppingListItemEntity>
 
+    /**
+     * gives a unit to the stored items that have none: Supabase refuses those rows and one refused
+     * row fails the push of the whole table, so they are repaired before the table is reconciled
+     * @param ownerUserId the user owning the rows
+     * @param updatedAt the time of the repair, the rows count as modified and are pushed along
+     * @return how many rows were repaired
+     */
+    @Query(
+        "UPDATE ShoppingListItem SET unit = 'unit', updatedAt = :updatedAt " +
+            "WHERE ownerUserId = :ownerUserId AND (unit IS NULL OR TRIM(unit) = '')"
+    )
+    suspend fun fillMissingUnits(ownerUserId: String, updatedAt: String): Int
+
+    /**
+     * gives something to buy to the stored items whose needed quantity is zero or negative, which
+     * Supabase refuses for the same reason
+     * @param ownerUserId the user owning the rows
+     * @param updatedAt the time of the repair, the rows count as modified and are pushed along
+     * @return how many rows were repaired
+     */
+    @Query(
+        "UPDATE ShoppingListItem SET quantityNeeded = 1.0, updatedAt = :updatedAt " +
+            "WHERE ownerUserId = :ownerUserId AND quantityNeeded <= 0"
+    )
+    suspend fun raiseEmptyQuantities(ownerUserId: String, updatedAt: String): Int
+
     @Upsert
     suspend fun upsertRowsForSync(rows: List<ShoppingListItemEntity>)
 

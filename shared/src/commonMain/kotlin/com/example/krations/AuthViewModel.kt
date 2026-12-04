@@ -9,6 +9,7 @@ import com.example.krations.core.data.SupabaseSyncEngine
 import com.example.krations.core.database.PendingSyncDao
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.retryWhen
@@ -55,6 +56,10 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState = _uiState.asStateFlow()
     private var syncRequestedWhileRunning = false
+    private var syncJob: Job? = null
+
+    // how long one reconciliation pass may take before it is given up on
+    private val syncTimeout = 45.seconds
 
     // Observe session, connectivity, queued edits, and Realtime events to keep app sync state current.
     init {
@@ -194,10 +199,10 @@ class AuthViewModel(
 
         syncRequestedWhileRunning = false
         _uiState.update { it.copy(syncing = true, syncStatus = SyncStatus.Syncing, error = null) }
-        viewModelScope.launch {
+        syncJob = viewModelScope.launch {
             var succeeded = false
             try {
-                withTimeout(45.seconds) {
+                withTimeout(syncTimeout) {
                     supabaseSyncEngine.synchronize(userId)
                 }
                 succeeded = true
@@ -209,6 +214,7 @@ class AuthViewModel(
                     )
                 }
             } catch (_: TimeoutCancellationException) {
+                println("synchronization gave up after ${syncTimeout}s without finishing")
                 _uiState.update {
                     it.copy(
                         syncStatus = SyncStatus.Failed,
@@ -218,6 +224,7 @@ class AuthViewModel(
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
+                println("synchronization failed: ${error::class.simpleName}: ${error.message}")
                 _uiState.update {
                     it.copy(
                         syncStatus = SyncStatus.Failed,
@@ -225,10 +232,31 @@ class AuthViewModel(
                     )
                 }
             } finally {
-                val runAgain = succeeded && syncRequestedWhileRunning
+                // a change queued during this pass, or rows still sitting in the outbox, need one
+                // more pass: the queue is re-read instead of trusting the flag set by the triggers
+                val queueStillOpen = succeeded &&
+                    (syncRequestedWhileRunning || pendingSyncDao.getPendingCount(userId) > 0)
                 syncRequestedWhileRunning = false
+                syncJob = null
                 _uiState.update { it.copy(syncing = false) }
-                if (runAgain) synchronizeNow()
+                if (queueStillOpen) synchronizeNow()
+            }
+        }
+        // a pass that outlives its own timeout must not hold the status hostage: the spinner and the
+        // disabled button would never come back, and no later change would be pushed
+        viewModelScope.launch {
+            delay(syncTimeout + 5.seconds)
+            val job = syncJob ?: return@launch
+            if (!job.isActive) return@launch
+            println("synchronization is still running after ${syncTimeout + 5.seconds}, giving up on it")
+            syncJob = null
+            job.cancel()
+            _uiState.update {
+                it.copy(
+                    syncing = false,
+                    syncStatus = SyncStatus.Failed,
+                    error = "Synchronization is taking too long. Check your connection and try again.",
+                )
             }
         }
     }
