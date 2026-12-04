@@ -139,7 +139,7 @@ class ProductEditViewModel(
      * @param delta how much to add or remove
      */
     fun onBatchQuantityChange(index: Int, delta: Int) {
-        updateBatchAt(index) { it.copy(quantity = (it.quantity + delta).coerceAtLeast(0)) }
+        updateBatchAt(index) { it.copy(quantity = (it.quantity + delta).coerceAtLeast(0.0)) }
     }
 
     fun onBatchExpirationChange(index: Int, expirationDate: String?) {
@@ -206,19 +206,19 @@ class ProductEditViewModel(
     private suspend fun applyBatch(productId: String, batch: BatchDraft) {
         val storedId = batch.batchId
         if (storedId == null) {
-            if (batch.quantity > 0) {
-                batchRepository.addBatch(productId, batch.quantity.toDouble(), batch.expirationDate)
+            if (batch.quantity > 0.0) {
+                batchRepository.addBatch(productId, batch.quantity, batch.expirationDate)
             }
             return
         }
 
-        if (batch.quantity == 0) {
+        if (batch.quantity == 0.0) {
             batchRepository.deleteBatch(storedId)
             return
         }
 
-        if (storedQuantities[storedId] != batch.quantity.toDouble()) {
-            batchRepository.setQuantity(storedId, batch.quantity.toDouble())
+        if (storedQuantities[storedId] != batch.quantity) {
+            batchRepository.setQuantity(storedId, batch.quantity)
         }
 
         if (storedExpirationDates[storedId] != batch.expirationDate) {
@@ -233,9 +233,9 @@ class ProductEditViewModel(
     }
 
     /**
-     * reads a stored batch as a row of the form, the quantity loses its decimals because the
-     * editor steps by one
+     * reads a stored batch as a row of the form, keeping its fractions so opening a product and
+     * saving it again does not rewrite its stock
      */
     private fun InventoryBatch.asDraft(): BatchDraft =
-        BatchDraft(batchId = id, quantity = quantity.toInt(), expirationDate = expirationDate)
+        BatchDraft(batchId = id, quantity = quantity, expirationDate = expirationDate)
 }

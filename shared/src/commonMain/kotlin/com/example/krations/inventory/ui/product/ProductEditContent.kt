@@ -48,6 +48,7 @@ import com.example.krations.core.ui.components.WideActionButton
 import com.example.krations.core.ui.utils.formatDate
 import com.example.krations.core.ui.utils.formatExpirationLabel
 import com.example.krations.core.ui.utils.formatQuantity
+import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.core.ui.utils.toTwoDecimals
 import com.example.krations.inventory.domain.model.Category
 import com.example.krations.inventory.ui.common.EditField
@@ -78,7 +79,10 @@ fun ProductEditContent(
         unit = "Liters",
         minQuantity = 5.0,
         categories = listOf(Category("cat-4", "Cleaning", "household_supplies")),
-        batches = listOf(BatchDraft(expirationDate = "2026-12-15"), BatchDraft(quantity = 3)),
+        batches = listOf(
+            BatchDraft(expirationDate = "2026-12-15"),
+            BatchDraft(quantity = 3.5),
+        ),
     ),
     onBack: () -> Unit = {},
     onNameChange: (String) -> Unit = {},
@@ -331,7 +335,7 @@ private fun BatchesSection(
                     .clickable { onExpirationClick(index) },
             )
             QuantityStepper(
-                value = batch.quantity.toString(),
+                value = batch.quantity.formatQuantity(),
                 onDecrease = { onQuantityChange(index, -1) },
                 onIncrease = { onQuantityChange(index, 1) },
             )
