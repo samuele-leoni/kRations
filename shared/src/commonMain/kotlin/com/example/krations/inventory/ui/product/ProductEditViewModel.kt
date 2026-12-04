@@ -64,7 +64,14 @@ class ProductEditViewModel(
         // opening the category editor on top of the product editor and coming back calls this again
         // on the same view model: the product already loaded keeps the form as the user left it. The
         // create route is never skipped, it always starts from an empty form.
-        if (productId != null && loadedProduct?.id == productId) return
+        if (productId != null && loadedProduct?.id == productId) {
+            // the form stays as it is, but what is stored is read again: after a first visit that
+            // ended with a save, the values kept here are the ones of the opening, and comparing the
+            // next writes against them makes the second edit of the same field look like no change
+            // and drop it
+            refreshStoredValues(productId)
+            return
+        }
 
         while (backEvents.tryReceive().isSuccess) {
             // A back event queued but never consumed must not pop the screen we are opening now.
@@ -100,6 +107,19 @@ class ProductEditViewModel(
                     batches = batches.map { it.asDraft() },
                 )
             }
+        }
+    }
+
+    /**
+     * re-reads what is stored for the product shown in the form without touching the form itself
+     * @param productId the product open on the screen
+     */
+    private fun refreshStoredValues(productId: String) {
+        viewModelScope.launch {
+            val batches = batchRepository.observeBatches(productId).first()
+            storedQuantities = batches.associate { it.id to it.quantity }
+            storedExpirationDates = batches.associate { it.id to it.expirationDate }
+            loadedProduct = productRepository.getProduct(productId) ?: loadedProduct
         }
     }
 
