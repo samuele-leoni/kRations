@@ -40,6 +40,10 @@ import com.example.krations.inventory.ui.common.NoticeBanner
 import com.example.krations.inventory.ui.common.inventoryIcon
 import com.example.krations.inventory.ui.common.productCountLabel
 
+/**
+ * the list of the categories with how many products each one holds, and the message of a delete
+ * that was refused
+ */
 @Composable
 @Preview(name = "Category list", showBackground = true)
 fun CategoryListContent(
@@ -116,6 +120,10 @@ fun CategoryListContent(
     }
 }
 
+/**
+ * one category of the list: icon, name and the count of its products, the delete button is dimmed
+ * while the category still holds products
+ */
 @Composable
 private fun CategoryCard(
     summary: CategorySummary,

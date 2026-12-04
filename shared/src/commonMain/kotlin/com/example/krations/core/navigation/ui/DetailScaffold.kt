@@ -15,6 +15,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
+/**
+ * the frame of a full screen route such as an editor: the header pinned on top and the body filling
+ * what is left, both pushed clear of the status bar and of the navigation bar, and the whole column
+ * lifted when the keyboard opens so the field being typed in stays visible
+ * @param header the row drawn on top, usually the header of the editor with back and delete
+ * @param content the body of the route, scrolled by whoever draws it
+ */
 @Composable
 fun DetailScaffold(
     header: @Composable () -> Unit,

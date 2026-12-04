@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/**
+ * the category editor: one form for a new category and for an existing one
+ * @param categoryRepository reads and writes the categories
+ */
 class CategoryEditViewModel(
     private val categoryRepository: CategoryRepository,
 ) : ViewModel() {
@@ -24,14 +28,24 @@ class CategoryEditViewModel(
 
     private val backEvents = Channel<Unit>(Channel.CONFLATED)
 
+    /**
+     * tells the screen to go back, sent after a save or a delete went through
+     */
     val navigateBackEvent = backEvents.receiveAsFlow()
 
+    /**
+     * what the editor shows, the draft of the category being added or edited
+     */
     val uiState: StateFlow<CategoryEditUiState> = draft.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT),
         initialValue = CategoryEditUiState(),
     )
 
+    /**
+     * fills the form with a category, or with an empty one when there is no id
+     * @param categoryId the category to edit, null when adding one
+     */
     fun load(categoryId: String?) {
         while (backEvents.tryReceive().isSuccess) {
             // A back event queued but never consumed must not pop the screen we are opening now.
@@ -55,6 +69,10 @@ class CategoryEditViewModel(
         }
     }
 
+    /**
+     * changes the name, which also clears the message about a refused delete
+     * @param value what was typed
+     */
     fun onNameChange(value: String) {
         draft.value = draft.value.copy(name = value, deleteBlockedCount = null)
     }
@@ -63,10 +81,16 @@ class CategoryEditViewModel(
         draft.value = draft.value.copy(iconName = value)
     }
 
+    /**
+     * hides the message about the refused delete
+     */
     fun onBlockedMessageDismissed() {
         draft.value = draft.value.copy(deleteBlockedCount = null)
     }
 
+    /**
+     * creates the category or updates the loaded one, the name is trimmed before it is stored
+     */
     fun save() {
         val state = draft.value
         if (!state.canSave) return
@@ -84,6 +108,9 @@ class CategoryEditViewModel(
         }
     }
 
+    /**
+     * deletes the category, which is refused while products still use it
+     */
     fun delete() {
         val id = loadedCategory?.id ?: return
         viewModelScope.launch {

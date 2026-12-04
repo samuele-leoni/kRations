@@ -4,6 +4,9 @@ import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 
+/**
+ * a category row owned by one user, hidden instead of removed once deletedAt is set
+ */
 @Entity(
     indices = [Index(value = ["id", "ownerUserId"], unique = true), Index(value = ["ownerUserId", "name"])],
 )

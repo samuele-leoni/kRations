@@ -61,6 +61,13 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock.System.now
 
+/**
+ * the product editor: the fields of the product, the batches that make its stock, and the delete
+ * confirmation
+ * @param onCreateCategory opens the category editor to add a category from here
+ * @param onSave stores the product and its batches
+ * @param onDelete removes the product, asked for confirmation first
+ */
 @Composable
 @Preview(name = "Product edit", showBackground = true)
 fun ProductEditContent(
@@ -231,6 +238,10 @@ fun ProductEditContent(
     }
 }
 
+/**
+ * the minimum quantity under which the product counts as low, picked on a slider; a value larger
+ * than the end of the slider is kept, the thumb only stops at the end
+ */
 @Composable
 private fun MinimumStockField(
     value: Double,
@@ -273,6 +284,13 @@ private fun MinimumStockField(
     }
 }
 
+/**
+ * the batches of the product: an expiration label and a stepper each, an expired label is drawn in
+ * the error color; what is edited here is a draft, nothing is stored before Save
+ * @param batches the batches as they are in the form, in the order shown
+ * @param onQuantityChange receives the row index and the step to apply
+ * @param onExpirationClick opens the date picker for the row
+ */
 @Composable
 private fun BatchesSection(
     batches: List<BatchDraft>,
@@ -327,6 +345,10 @@ private fun BatchesSection(
     )
 }
 
+/**
+ * the sheet behind the unit and category pickers
+ * @param options the text shown and the value it selects, null for the no category entry
+ */
 @Composable
 private fun OptionPickerSheet(
     title: String,
@@ -346,6 +368,9 @@ private fun OptionPickerSheet(
     }
 }
 
+/**
+ * the date picker of one batch, No expiry clears the date of the batch
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BatchExpirationDialog(
@@ -372,8 +397,11 @@ private fun BatchExpirationDialog(
     }
 }
 
+// the end of the minimum stock slider, the value itself is not limited to it
 private const val MAX_MIN_QUANTITY = 50f
+// which of the two option sheets is open, null when neither is
 private const val CATEGORY_PICKER = "category"
 private const val UNIT_PICKER = "unit"
 
+// the value of the "New category" entry: it opens the category editor instead of picking one
 private const val NEW_CATEGORY = "new-category"

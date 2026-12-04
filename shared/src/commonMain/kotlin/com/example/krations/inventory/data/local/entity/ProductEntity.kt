@@ -5,6 +5,10 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 
+/**
+ * a product row owned by one user, hidden instead of removed once deletedAt is set, its category
+ * must belong to the same owner
+ */
 @Entity(
     indices = [
         Index(value = ["categoryId", "ownerUserId"]),

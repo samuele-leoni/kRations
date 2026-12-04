@@ -57,6 +57,12 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 
+/**
+ * the home screen: a carousel of the batches that need replacing, then the products running low,
+ * and a button to add a product; deleting an expired batch is always confirmed first
+ * @param onEditProduct opens the product editor, receives the product id of the tapped card
+ * @param onDeleteBatch deletes an expired batch once confirmed in the dialog
+ */
 @Composable
 @Preview(name = "Home", showBackground = true)
 fun HomeContent(
@@ -129,6 +135,11 @@ fun HomeContent(
     }
 }
 
+/**
+ * the expiring carousel; only batches that are already expired or expiring within their alert window
+ * reach here, already sorted by expiration date, and only the expired ones offer a delete button
+ * @param items the batches to show, most urgent first
+ */
 @Composable
 private fun ExpiringSoonSection(
     items: List<ExpiringItem>,
@@ -164,6 +175,10 @@ private fun ExpiringSoonSection(
     }
 }
 
+/**
+ * one card of the expiring carousel: icon, product name, how long is left, and the delete button
+ * when the batch is already expired
+ */
 @Composable
 private fun ExpiringCard(
     productName: String,
@@ -218,6 +233,9 @@ private fun ExpiringCard(
     }
 }
 
+/**
+ * the list of the products under their minimum quantity, each with a shortcut to restock it
+ */
 @Composable
 private fun LowStockSection(
     items: List<LowStockItem>,
@@ -278,6 +296,11 @@ private fun LowStockSection(
     }
 }
 
+/**
+ * placeholder centered in place of a section that has nothing to list
+ * @param text the message to display
+ * @param modifier pass a fixed height to keep the space of the content it replaces
+ */
 @Composable
 private fun EmptySectionMessage(text: String, modifier: Modifier = Modifier) {
     Box(
@@ -294,9 +317,20 @@ private fun HomeContentEmptyPreview() {
     HomeContent(uiState = HomeUiState())
 }
 
+/**
+ * returns the distance in days between today and the expiration, negative once the batch is expired
+ * @param expiration the expiration date of the batch
+ * @param today the current date
+ * @return the day difference, 0 when the batch expires today
+ */
 private fun daysLeft(expiration: LocalDate, today: LocalDate): Long =
     expiration.toEpochDays() - today.toEpochDays()
 
+/**
+ * returns the caption shown under an expiring card, derived from the day difference
+ * @param daysLeft the day difference from [daysLeft]
+ * @return Expired, Today, 1 day left or n days left
+ */
 private fun daysLeftLabel(daysLeft: Long): String = when {
     daysLeft < 0L -> "Expired"
     daysLeft == 0L -> "Today"
@@ -304,8 +338,16 @@ private fun daysLeftLabel(daysLeft: Long): String = when {
     else -> "$daysLeft days left"
 }
 
+/**
+ * width of an expiring card as a fraction of the screen, small enough that the next card peeks in
+ * at the right edge to hint that the carousel scrolls
+ */
 private const val CARD_WIDTH_FRACTION = 0.62f
 
+/**
+ * height shared by every expiring card and by the empty placeholder, so the section does not jump
+ * when there is nothing expiring
+ */
 private val EXPIRING_CARD_HEIGHT = 176.dp
 
 private fun previewHomeUiState(): HomeUiState {

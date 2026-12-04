@@ -11,6 +11,16 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProductDao {
+    /**
+     * the not deleted products of one user matching a text search and a category selection, each
+     * joined with its stock summed over its not deleted batches
+     * @param query matched with LIKE against name and description, blank means no text filter
+     * @param categoryIds the categories to keep; an empty list matches nothing
+     * @param includeUncategorized whether products without a category are kept too
+     * @param noCategoryFilter true to ignore the category selection entirely
+     * @param ownerUserId the user owning the products
+     * @return a flow of products with their total quantity ordered by name ignoring case
+     */
     @Query(
         "SELECT p.*, COALESCE(SUM(b.quantity), 0) AS totalQuantity " +
             "FROM ProductEntity p " +
@@ -33,6 +43,12 @@ interface ProductDao {
         ownerUserId: String,
     ): Flow<List<ProductWithStock>>
 
+    /**
+     * a single product with its stock summed over its not deleted batches
+     * @param id the product id
+     * @param ownerUserId the user owning the product
+     * @return the product with its total quantity, or null if it is deleted or owned by someone else
+     */
     @Query(
         "SELECT p.*, COALESCE(SUM(b.quantity), 0) AS totalQuantity " +
             "FROM ProductEntity p " +
@@ -45,6 +61,12 @@ interface ProductDao {
     )
     suspend fun getProductById(id: String, ownerUserId: String): ProductWithStock?
 
+    /**
+     * finds a product by name ignoring case and surrounding spaces, the oldest match wins
+     * @param name the product name to look for
+     * @param ownerUserId the user owning the product
+     * @return the first not deleted product with that name, or null if there is none
+     */
     @Query(
         "SELECT * FROM ProductEntity " +
             "WHERE ownerUserId = :ownerUserId AND deletedAt IS NULL " +
@@ -53,9 +75,17 @@ interface ProductDao {
     )
     suspend fun getProductByName(name: String, ownerUserId: String): ProductEntity?
 
+    /**
+     * every product row of a user, deleted ones included, used to replicate the table
+     * @param ownerUserId the user whose rows are read
+     * @return all the rows of the user, soft deleted ones included
+     */
     @Query("SELECT * FROM ProductEntity WHERE ownerUserId = :ownerUserId")
     suspend fun getRowsForSync(ownerUserId: String): List<ProductEntity>
 
+    /**
+     * writes back rows coming from a replica, their deletion stamps are kept as they are
+     */
     @Upsert
     suspend fun upsertRowsForSync(rows: List<ProductEntity>)
 
@@ -65,6 +95,13 @@ interface ProductDao {
     @Update
     suspend fun updateProduct(product: ProductEntity)
 
+    /**
+     * soft deletes a product by stamping its deletion time, the row is kept
+     * @param deletedAt the time of the deletion
+     * @param updatedAt the same time, the row counts as modified too
+     * @param id the product id
+     * @param ownerUserId the user owning the product
+     */
     @Query(
         "UPDATE ProductEntity SET deletedAt = :deletedAt, updatedAt = :updatedAt " +
             "WHERE id = :id AND ownerUserId = :ownerUserId",

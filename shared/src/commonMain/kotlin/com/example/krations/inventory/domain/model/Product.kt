@@ -1,5 +1,8 @@
 package com.example.krations.inventory.domain.model
 
+/**
+ * a product owned by a user, together with its stock summed over the live batches
+ */
 data class Product(
     val id: String,
     val name: String,

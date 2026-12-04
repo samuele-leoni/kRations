@@ -9,6 +9,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * the add and edit product route: it loads the product the route was opened with, and closes the
+ * route once a save or a delete went through
+ * @param productId the product to edit, null when adding one
+ */
 @Composable
 fun ProductEditScreen(
     productId: String?,

@@ -9,6 +9,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * the add and edit category route: it loads the category the route was opened with, and closes the
+ * route once a save or an accepted delete went through
+ * @param categoryId the category to edit, null when adding one
+ */
 @Composable
 fun CategoryEditScreen(
     categoryId: String?,

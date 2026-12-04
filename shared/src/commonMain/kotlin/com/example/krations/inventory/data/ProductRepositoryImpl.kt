@@ -15,6 +15,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
+/**
+ * ProductRepository on top of the local database, every read and write is scoped to the current user
+ * and soft deleted rows stay invisible
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProductRepositoryImpl(
     private val productDao: ProductDao,
@@ -22,6 +26,10 @@ class ProductRepositoryImpl(
     private val pendingSyncDao: PendingSyncDao,
 ) : ProductRepository {
 
+    /**
+     * an empty category selection means no category filter, the sentinel keeps the query valid and
+     * the flag disables the filter altogether
+     */
     override fun observeProducts(
         query: String,
         categoryIds: Set<String>,
@@ -107,6 +115,10 @@ class ProductRepositoryImpl(
     }
 
     private companion object {
+        /**
+         * placeholder category id used when no category is selected, an empty list would make the
+         * IN clause of the query match nothing
+         */
         private const val NO_CATEGORY_SENTINEL = "no-category-selected"
     }
 }

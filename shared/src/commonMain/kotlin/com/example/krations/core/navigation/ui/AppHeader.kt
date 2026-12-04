@@ -24,6 +24,17 @@ import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Sync
 import com.example.krations.core.data.SyncStatus
 
+/**
+ * the header of a section: the account icon on the left, the title in the middle and the actions on
+ * the right, with one line under that row when the synchronization has something to say
+ * @param title the words in the middle of the header
+ * @param syncStatus how the synchronization stands, which decides the line under the title
+ * @param pendingChanges how many local changes are still waiting for Supabase, counted in that line
+ * @param syncError the words of a synchronization that did not go through, used when the status is
+ * Failed
+ * @param navigationIcon what to draw on the left, nothing when the screen has nothing there
+ * @param actions what to draw on the right, the synchronization action in every section
+ */
 @Composable
 fun AppHeader(
     title: String,
@@ -58,6 +69,8 @@ fun AppHeader(
             )
         }
 
+        // the line under the title is there only when there is something to say, which makes the
+        // header grow and shrink as the synchronization moves
         val statusMessage = when (syncStatus) {
             SyncStatus.Idle -> null
             SyncStatus.Syncing -> "Syncing changes…"
@@ -89,6 +102,12 @@ fun AppHeader(
     }
 }
 
+/**
+ * the button that asks for a synchronization now: while one is running it shows a spinner and is
+ * disabled, so a second one cannot start on top of it
+ * @param onClick starts a synchronization
+ * @param isSyncing whether a synchronization is running right now
+ */
 @Composable
 fun SyncAction(
     onClick: () -> Unit,

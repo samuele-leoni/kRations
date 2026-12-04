@@ -17,8 +17,16 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Close
 
+/**
+ * a count of products as words, singular for one
+ */
 fun productCountLabel(count: Int): String = "$count ${if (count == 1) "product" else "products"}"
 
+/**
+ * the message of an action that did not go through, dismissible
+ * @param message what happened, already worded for the user
+ * @param onDismiss hides the banner
+ */
 @Composable
 fun NoticeBanner(message: String, onDismiss: () -> Unit) {
     Row(

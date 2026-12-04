@@ -9,6 +9,11 @@ import androidx.compose.ui.Modifier
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Add
 
+/**
+ * the floating button that opens the editor of a new product, shared by the home and the inventory
+ * screens
+ * @param onClick opens the empty product editor
+ */
 @Composable
 fun AddProductButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     FloatingActionButton(
