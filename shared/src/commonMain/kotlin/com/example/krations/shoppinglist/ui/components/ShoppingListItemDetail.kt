@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.Save
+import com.example.krations.core.ui.components.AppBottomSheet
+import com.example.krations.core.ui.components.FilledField
 import com.example.krations.core.ui.utils.formatQuantity
 import com.example.krations.shoppinglist.domain.model.ShoppingListItem
 
@@ -36,22 +37,20 @@ fun ShoppingListItemDetail(
     val quantity = quantityText.toQuantityOrNull()
     val isValid = name.isNotBlank() && quantity != null
 
-    FormBottomSheet(
+    AppBottomSheet(
         title = if (initialItem == null) "Add item" else "Edit item",
         onDismiss = onDismiss,
     ) {
-        OutlinedTextField(
+        FilledField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Name") },
-            modifier = Modifier.fillMaxWidth()
+            label = "Name",
         )
         QuantityField(value = quantityText, onValueChange = { quantityText = it })
-        OutlinedTextField(
+        FilledField(
             value = unit,
             onValueChange = { unit = it },
-            label = { Text("Unit") },
-            modifier = Modifier.fillMaxWidth()
+            label = "Unit",
         )
         Button(
             onClick = { quantity?.let { onSave(name.trim(), it, unit.trim()) } },

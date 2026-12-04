@@ -1,5 +1,8 @@
 package com.example.krations.core.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -8,6 +11,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.example.krations.core.data.SyncStatus
 import com.example.krations.core.navigation.ui.SectionScaffold
+import com.example.krations.home.ui.HomeScreen
 import com.example.krations.inventory.ui.InventoryScreen
 import com.example.krations.inventory.ui.category.CategoryEditScreen
 import com.example.krations.inventory.ui.category.CategoryListScreen
@@ -28,6 +32,9 @@ fun AppNavigation(
     NavDisplay(
         modifier = modifier,
         backStack = state.backStack,
+        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         onBack = { state.pop() },
         entryProvider = { key ->
             when (key) {
@@ -41,8 +48,12 @@ fun AppNavigation(
                         syncStatus = syncStatus,
                         pendingChanges = pendingChanges,
                         syncError = syncError,
-                        content = {},
-                    )
+                    ) {
+                        HomeScreen(
+                            onAddProduct = { state.push(AppRoute.AddProduct) },
+                            onEditProduct = { productId -> state.push(AppRoute.EditProduct(productId)) },
+                        )
+                    }
                 }
 
                 AppRoute.Inventory -> NavEntry(key) {

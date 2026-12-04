@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun ProfileIcon(modifier: Modifier = Modifier.size(24.dp), color: Color = Color(0xFF211F26)) {
+fun ProfileIcon(modifier: Modifier = Modifier.size(24.dp), color: Color) {
     Canvas(modifier) {
         val stroke = Stroke(width = size.minDimension * 0.09f, cap = StrokeCap.Round)
         drawCircle(color = color, style = stroke)

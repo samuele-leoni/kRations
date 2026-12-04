@@ -37,7 +37,7 @@ class AppNavigationState(
 
 @Composable
 fun rememberAppNavigationState(): AppNavigationState {
-    val selectedSection = rememberSaveable { mutableStateOf(NavSection.Inventory) }
+    val selectedSection = rememberSaveable { mutableStateOf(NavSection.Home) }
 
     return remember {
         AppNavigationState(

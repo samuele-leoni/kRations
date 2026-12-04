@@ -17,3 +17,14 @@ internal fun Double.toTwoDecimals(): Double = round(this * 100) / 100
  */
 internal fun Long.formatDate(): String =
     LocalDate.fromEpochDays(milliseconds.inWholeDays.toInt()).toString()
+
+internal fun String.formatExpirationLabel(): String {
+    val parts = split("-")
+    if (parts.size != 3) return "Exp. $this"
+    val month = parts[1].toIntOrNull()?.let { MONTH_NAMES.getOrNull(it - 1) } ?: return "Exp. $this"
+    return "Exp. $month ${parts[2].toIntOrNull() ?: "??"}, ${parts[0]}"
+}
+
+private val MONTH_NAMES = listOf(
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)

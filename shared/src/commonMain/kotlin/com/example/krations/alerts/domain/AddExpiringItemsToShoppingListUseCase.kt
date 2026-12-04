@@ -2,7 +2,7 @@ package com.example.krations.alerts.domain
 
 import com.example.krations.alerts.domain.model.ExpiringItem
 import com.example.krations.shoppinglist.domain.ShoppingListRepository
-import com.example.krations.shoppinglist.domain.model.ShoppingListItem
+import com.example.krations.shoppinglist.domain.model.isAbout
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -18,7 +18,9 @@ class AddExpiringItemsToShoppingListUseCase(
         items
             .filter { ExpirationRules.needsReplacement(it.expirationDate, today, it.expiryAlertDays) }
             .distinctBy { it.productId }
-            .filterNot { expiring -> listItems.any { it.isAbout(expiring) } }
+            .filterNot { expiring ->
+                listItems.any { it.isAbout(expiring.productName, expiring.productId) }
+            }
             .forEach {
                 shoppingListRepository.addItem(
                     name = it.productName,
@@ -28,7 +30,4 @@ class AddExpiringItemsToShoppingListUseCase(
                 )
             }
     }
-
-    private fun ShoppingListItem.isAbout(item: ExpiringItem): Boolean =
-        productId == item.productId || name.trim().equals(item.productName.trim(), ignoreCase = true)
 }

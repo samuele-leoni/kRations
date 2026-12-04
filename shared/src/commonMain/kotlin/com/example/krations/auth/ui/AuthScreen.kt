@@ -1,24 +1,25 @@
 package com.example.krations.auth.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,19 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.composables.icons.materialsymbols.MaterialSymbols
+import com.composables.icons.materialsymbols.rounded.Arrow_back
 import com.example.krations.AuthUiState
+import com.example.krations.core.ui.components.FilledField
 import com.example.krations.profile.ui.ProfileIcon
-
-private val CardBackground = Color(0xFFF3EDF7)
-private val Accent = Color(0xFFEADDFF)
-private val Ink = Color(0xFF211F26)
-private val AppBackground = Color(0xFFFFF8FF)
 
 @Composable
 fun AuthScreen(
@@ -55,78 +50,103 @@ fun AuthScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
+    val title = if (isSignUp) "Create account" else "Sign in"
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppBackground)
+            .background(MaterialTheme.colorScheme.background)
+            .safeContentPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← Continue as guest") }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            TextButton(
+                onClick = onBack,
+                enabled = !state.loading,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Arrow_back,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Continue as guest")
+            }
         }
-        Spacer(Modifier.height(20.dp))
-        Surface(modifier = Modifier.size(72.dp), shape = CircleShape, color = Accent) {
-            ProfileIcon(Modifier.padding(20.dp), color = Ink)
+
+        Surface(
+            modifier = Modifier.size(72.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+        ) {
+            ProfileIcon(
+                modifier = Modifier.padding(20.dp),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            if (isSignUp) "Create account" else "Sign in",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Medium,
-            color = Ink,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            if (isSignUp) "Create your kRations account."
-            else "Sign in to your kRations account.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(28.dp))
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it; onClearFeedback() },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Email address") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            enabled = !state.loading,
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it; onClearFeedback() },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            enabled = !state.loading,
-        )
-        state.error?.let {
-            Spacer(Modifier.height(12.dp))
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth())
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(text = title, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = if (isSignUp) "Create your kRations account." else "Sign in to your kRations account.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        state.message?.let {
-            Spacer(Modifier.height(12.dp))
-            Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth())
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilledField(
+                value = email,
+                onValueChange = { email = it; onClearFeedback() },
+                label = "Email address",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                enabled = !state.loading,
+            )
+            FilledField(
+                value = password,
+                onValueChange = { password = it; onClearFeedback() },
+                label = "Password",
+                isPassword = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                enabled = !state.loading,
+            )
+
+            state.error?.let { error ->
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            state.message?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
-        Spacer(Modifier.height(20.dp))
+
         Button(
             onClick = { if (isSignUp) onSignUp(email, password) else onSignIn(email, password) },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth(),
             enabled = !state.loading,
-            shape = RoundedCornerShape(28.dp),
         ) {
             if (state.loading) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             } else {
-                Text(if (isSignUp) "Create account" else "Sign in")
+                Text(title)
             }
         }
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider(color = CardBackground)
+
+        HorizontalDivider()
+
         TextButton(
             onClick = {
                 isSignUp = !isSignUp
@@ -135,8 +155,8 @@ fun AuthScreen(
             enabled = !state.loading,
         ) {
             Text(
-                if (isSignUp) "Already have an account? Sign in"
-                else "Don't have an account? Create one",
+                text = if (isSignUp) "Already have an account? Sign in" else "Don't have an account? Create one",
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }

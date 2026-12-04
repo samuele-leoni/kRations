@@ -19,10 +19,12 @@ class ProductLowStockItemsRepository(
                     .filter { it.minQuantity > 0.0 && it.stockStatus().needsRestock }
                     .map { product ->
                         LowStockItem(
+                            productId = product.id,
                             productName = product.name,
                             unit = product.unit,
                             stock = product.stock,
                             minQuantity = product.minQuantity,
+                            iconName = product.iconName,
                         )
                     }
             }
