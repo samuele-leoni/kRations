@@ -2,8 +2,18 @@ package com.example.krations
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.krations.core.data.ConnectivityMonitor
 import com.example.krations.core.data.CurrentUserProvider
+import com.example.krations.core.data.SyncStatus
 import com.example.krations.core.data.SupabaseSyncEngine
+import com.example.krations.core.database.PendingSyncDao
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
 import com.example.krations.core.database.LocalDataOwnershipMigrator
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -15,28 +25,82 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+// Current authentication and synchronization state for the app.
+// The root route uses it to show loading, account, sync progress, pending changes,
+// and user-facing feedback.
 data class AuthUiState(
     val initializing: Boolean = true,
     val authenticated: Boolean = false,
     val email: String? = null,
     val loading: Boolean = false,
     val syncing: Boolean = false,
+    val syncStatus: SyncStatus = SyncStatus.Idle,
+    val pendingChanges: Int = 0,
     val message: String? = null,
     val error: String? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class AuthViewModel(
     private val supabase: SupabaseClient,
     private val currentUserProvider: CurrentUserProvider,
     private val localDataOwnershipMigrator: LocalDataOwnershipMigrator,
     private val supabaseSyncEngine: SupabaseSyncEngine,
+    private val pendingSyncDao: PendingSyncDao,
+    private val connectivityMonitor: ConnectivityMonitor,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState = _uiState.asStateFlow()
+    private var syncRequestedWhileRunning = false
 
+    // Observe session, connectivity, queued edits, and Realtime events to keep app sync state current.
     init {
+        viewModelScope.launch {
+            connectivityMonitor.isOnline.collect { isOnline ->
+                val state = _uiState.value
+                if (isOnline && state.authenticated && state.pendingChanges > 0) {
+                    synchronizeNow()
+                }
+            }
+        }
+        viewModelScope.launch {
+            currentUserProvider.userId
+                .flatMapLatest { userId ->
+                    if (userId == "local-user") emptyFlow()
+                    else supabaseSyncEngine.observeRemoteChanges(userId)
+                }
+                .retryWhen { _, attempt ->
+                    delay((attempt.coerceAtMost(5L) + 1L).seconds)
+                    true
+                }
+                .debounce(500.milliseconds)
+                .collect {
+                    if (_uiState.value.authenticated) synchronizeNow()
+                }
+        }
+        viewModelScope.launch {
+            currentUserProvider.userId
+                .flatMapLatest { userId ->
+                    pendingSyncDao.observePendingCount(userId).debounce(700.milliseconds)
+                }
+                .collect { pendingCount ->
+                    _uiState.update { state ->
+                        state.copy(
+                            pendingChanges = pendingCount,
+                            syncStatus = when {
+                                state.syncing -> SyncStatus.Syncing
+                                state.syncStatus == SyncStatus.Failed -> SyncStatus.Failed
+                                pendingCount > 0 -> SyncStatus.Pending
+                                else -> state.syncStatus
+                            },
+                        )
+                    }
+                    if (pendingCount > 0 && _uiState.value.authenticated) synchronizeNow()
+                }
+        }
         viewModelScope.launch {
             supabase.auth.sessionStatus.collect { status ->
                 when (status) {
@@ -56,6 +120,7 @@ class AuthViewModel(
                                 )
                             }
                         } else {
+                            // Assign existing local records to this account before syncing them.
                             runCatching { localDataOwnershipMigrator.moveLocalDataTo(userId) }
                                 .onSuccess {
                                     currentUserProvider.setAuthenticatedUser(userId)
@@ -78,7 +143,7 @@ class AuthViewModel(
                                             authenticated = false,
                                             email = null,
                                             loading = false,
-                                            error = error.message ?: "Could not assign local data to this account.",
+                                            error = localDataAssignmentError(error),
                                         )
                                     }
                                 }
@@ -87,7 +152,15 @@ class AuthViewModel(
                     is SessionStatus.NotAuthenticated -> {
                         currentUserProvider.setAuthenticatedUser(null)
                         _uiState.update {
-                            it.copy(initializing = false, authenticated = false, email = null, loading = false)
+                            it.copy(
+                                initializing = false,
+                                authenticated = false,
+                                email = null,
+                                loading = false,
+                                syncing = false,
+                                syncStatus = SyncStatus.Idle,
+                                pendingChanges = 0,
+                            )
                         }
                     }
                     is SessionStatus.RefreshFailure -> {
@@ -98,6 +171,9 @@ class AuthViewModel(
                                 authenticated = false,
                                 email = null,
                                 loading = false,
+                                syncing = false,
+                                syncStatus = SyncStatus.Idle,
+                                pendingChanges = 0,
                                 error = "Your session expired. Please sign in again.",
                             )
                         }
@@ -107,32 +183,57 @@ class AuthViewModel(
         }
     }
 
+    // Run one sync at a time; queue another pass if a trigger arrives while it is running.
     fun synchronizeNow() {
         val userId = currentUserProvider.userId.value
-        if (userId == "local-user" || _uiState.value.syncing) return
+        if (userId == "local-user") return
+        if (_uiState.value.syncing) {
+            syncRequestedWhileRunning = true
+            return
+        }
 
-        _uiState.update { it.copy(syncing = true, error = null) }
+        syncRequestedWhileRunning = false
+        _uiState.update { it.copy(syncing = true, syncStatus = SyncStatus.Syncing, error = null) }
         viewModelScope.launch {
+            var succeeded = false
             try {
                 withTimeout(45.seconds) {
                     supabaseSyncEngine.synchronize(userId)
                 }
+                succeeded = true
+                val pendingCount = pendingSyncDao.getPendingCount(userId)
+                _uiState.update {
+                    it.copy(
+                        pendingChanges = pendingCount,
+                        syncStatus = if (pendingCount == 0) SyncStatus.Synced else SyncStatus.Pending,
+                    )
+                }
             } catch (_: TimeoutCancellationException) {
                 _uiState.update {
-                    it.copy(error = "Synchronization timed out. Check your connection and try again.")
+                    it.copy(
+                        syncStatus = SyncStatus.Failed,
+                        error = "Synchronization timed out. Check your connection and try again.",
+                    )
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(error = error.message ?: "Synchronization could not be completed.")
+                    it.copy(
+                        syncStatus = SyncStatus.Failed,
+                        error = synchronizationError(error),
+                    )
                 }
             } finally {
+                val runAgain = succeeded && syncRequestedWhileRunning
+                syncRequestedWhileRunning = false
                 _uiState.update { it.copy(syncing = false) }
+                if (runAgain) synchronizeNow()
             }
         }
     }
 
+    // Sign in to an existing account; authenticate() handles validation and friendly errors.
     fun signIn(email: String, password: String) = authenticate(email, password) {
         supabase.auth.signInWith(Email) {
             this.email = email.trim()
@@ -140,7 +241,8 @@ class AuthViewModel(
         }
     }
 
-    fun signUp(email: String, password: String) = authenticate(email, password) {
+    // Create an account; email confirmation is required before a session is created.
+    fun signUp(email: String, password: String) = authenticate(email, password, signingUp = true) {
         supabase.auth.signUpWith(Email, redirectUrl = AndroidAuthRedirect.url) {
             this.email = email.trim()
             this.password = password
@@ -157,7 +259,7 @@ class AuthViewModel(
             _uiState.update { it.copy(loading = true, error = null, message = null) }
             runCatching { supabase.auth.signOut() }.onFailure { error ->
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "Could not sign out.")
+                    it.copy(loading = false, error = "Could not sign out. Please try again.")
                 }
             }
         }
@@ -165,7 +267,70 @@ class AuthViewModel(
 
     fun clearFeedback() = _uiState.update { it.copy(message = null, error = null) }
 
-    private fun authenticate(email: String, password: String, action: suspend () -> Unit) {
+    // Map Supabase and network failures to concise messages that are safe to show in the UI.
+    private fun authenticationError(error: Throwable, signingUp: Boolean): String {
+        val details = error.message.orEmpty().lowercase()
+        return when {
+            details.contains("invalid login credentials") ||
+                details.contains("invalid_credentials") ||
+                details.contains("email or password") ->
+                "Email or password is incorrect."
+
+            details.contains("email not confirmed") ||
+                details.contains("email_not_confirmed") ->
+                "Please confirm your email address before signing in."
+
+            details.contains("user already registered") ||
+                details.contains("user_already_exists") ->
+                "An account with this email already exists. Try signing in."
+
+            details.contains("weak_password") ||
+                details.contains("password should be at least") ->
+                "Choose a stronger password and try again."
+
+            details.contains("rate limit") ||
+                details.contains("too many requests") ||
+                details.contains("429") ->
+                "Too many attempts. Please wait a little and try again."
+
+            isConnectionError(details) ->
+                "Couldn't connect. Check your internet connection and try again."
+
+            signingUp ->
+                "Couldn't create your account. Check your details and try again."
+
+            else ->
+                "Couldn't sign you in. Check your email and password and try again."
+        }
+    }
+
+    private fun synchronizationError(error: Throwable): String =
+        if (isConnectionError(error.message.orEmpty().lowercase())) {
+            "Couldn't sync because the connection was lost. Check your internet and try again."
+        } else {
+            "Synchronization couldn't be completed. Please try again."
+        }
+
+    private fun localDataAssignmentError(error: Throwable): String =
+        if (isConnectionError(error.message.orEmpty().lowercase())) {
+            "Couldn't connect your local data to this account. Check your internet and try again."
+        } else {
+            "Couldn't connect your local data to this account. Please try again."
+        }
+
+    private fun isConnectionError(details: String): Boolean =
+        listOf(
+            "network",
+            "connection",
+            "timed out",
+            "timeout",
+            "unable to resolve host",
+            "failed to connect",
+            "no address associated with hostname",
+        ).any(details::contains)
+
+    // Validate credentials locally before calling Supabase, then convert failures for the UI.
+    private fun authenticate(email: String, password: String, signingUp: Boolean = false, action: suspend () -> Unit) {
         val normalizedEmail = email.trim()
         if (normalizedEmail.isBlank() || '@' !in normalizedEmail) {
             _uiState.update { it.copy(error = "Enter a valid email address.", message = null) }
@@ -181,7 +346,7 @@ class AuthViewModel(
                 .onSuccess { _uiState.update { it.copy(loading = false) } }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(loading = false, error = error.message ?: "The request could not be completed.")
+                        it.copy(loading = false, error = authenticationError(error, signingUp = signingUp))
                     }
                 }
         }
