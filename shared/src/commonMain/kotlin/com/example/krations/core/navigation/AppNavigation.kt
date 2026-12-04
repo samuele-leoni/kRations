@@ -18,6 +18,18 @@ import com.example.krations.inventory.ui.category.CategoryListScreen
 import com.example.krations.inventory.ui.product.ProductEditScreen
 import com.example.krations.shoppinglist.ui.ShoppingListScreen
 
+/**
+ * draws the section the user is on and whatever was opened on top of it: the three sections share
+ * the [SectionScaffold] frame, with the tab bar and the header, while the editors of a product and
+ * of a category are full screen routes of their own
+ * @param state the section that is shown and the routes opened on top of it
+ * @param onProfileClick opens the account menu, or the sign in screen when there is no account
+ * @param onSyncClick asks for a synchronization now
+ * @param isSyncing true while a synchronization is running
+ * @param syncStatus how the synchronization stands, shown under the title
+ * @param pendingChanges how many local changes are still waiting for Supabase
+ * @param syncError the message of a synchronization that did not go through
+ */
 @Composable
 fun AppNavigation(
     state: AppNavigationState,
@@ -32,6 +44,7 @@ fun AppNavigation(
     NavDisplay(
         modifier = modifier,
         backStack = state.backStack,
+        // the screens change at once: a section swap or an editor opening is not animated
         transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },

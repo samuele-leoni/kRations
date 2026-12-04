@@ -23,6 +23,19 @@ import com.example.krations.core.navigation.NavSection
 import com.example.krations.core.data.SyncStatus
 import com.example.krations.profile.ui.ProfileIcon
 
+/**
+ * the frame every section is drawn in: the header with the account icon and the synchronization
+ * action, the tab bar along the bottom, and the body of the section between the two
+ * @param section the section being shown, which decides the title and the tab that looks selected
+ * @param onSelectSection switches to another section
+ * @param onProfileClick opens the account menu, or the sign in screen when there is no account
+ * @param onSyncClick asks for a synchronization now
+ * @param isSyncing true while a synchronization is running
+ * @param syncStatus how the synchronization stands, shown under the title
+ * @param pendingChanges how many local changes are still waiting for Supabase
+ * @param syncError the message of a synchronization that did not go through
+ * @param content the body of the section, already inside the space left by the header and the tabs
+ */
 @Composable
 fun SectionScaffold(
     section: NavSection,
