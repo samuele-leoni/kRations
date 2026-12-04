@@ -34,11 +34,6 @@ class ProductEditViewModel(
     private val draft = MutableStateFlow(ProductEditUiState())
 
     private var loadedProduct: Product? = null
-    // which product this view model has already loaded, so re-entering the route does not reset the
-    // form: the category editor is opened on top of the product editor, and coming back calls load
-    // again on the same instance
-    private var hasLoaded = false
-    private var loadedFor: String? = null
     private var storedQuantities: Map<String, Double> = emptyMap()
     private var storedExpirationDates: Map<String, String?> = emptyMap()
 
@@ -66,9 +61,10 @@ class ProductEditViewModel(
      * @param productId the product to edit, null when adding a product
      */
     fun load(productId: String?) {
-        if (hasLoaded && loadedFor == productId) return
-        hasLoaded = true
-        loadedFor = productId
+        // opening the category editor on top of the product editor and coming back calls this again
+        // on the same view model: the product already loaded keeps the form as the user left it. The
+        // create route is never skipped, it always starts from an empty form.
+        if (productId != null && loadedProduct?.id == productId) return
 
         while (backEvents.tryReceive().isSuccess) {
             // A back event queued but never consumed must not pop the screen we are opening now.
