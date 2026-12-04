@@ -27,6 +27,7 @@ fun InventoryScreen(
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onCategoryToggled = viewModel::onCategoryToggled,
             onUncategorizedToggled = viewModel::onUncategorizedToggled,
+            onUnusableToggled = viewModel::onUnusableToggled,
             onFiltersCleared = viewModel::onFiltersCleared,
             onAddProduct = onAddProduct,
             onEditProduct = onEditProduct,

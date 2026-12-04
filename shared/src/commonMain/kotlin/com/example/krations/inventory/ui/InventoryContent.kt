@@ -28,10 +28,10 @@ import com.example.krations.core.ui.utils.formatQuantity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
+import com.composables.icons.materialsymbols.rounded.Block
 import com.composables.icons.materialsymbols.rounded.Add
 import com.composables.icons.materialsymbols.rounded.Check
 import com.composables.icons.materialsymbols.rounded.Close
@@ -58,6 +58,7 @@ fun InventoryContent(
     onSearchQueryChange: (String) -> Unit,
     onCategoryToggled: (String) -> Unit,
     onUncategorizedToggled: () -> Unit,
+    onUnusableToggled: () -> Unit,
     onFiltersCleared: () -> Unit,
     onAddProduct: () -> Unit,
     onEditProduct: (String) -> Unit,
@@ -77,8 +78,10 @@ fun InventoryContent(
                 categories = uiState.categories,
                 selectedCategoryIds = uiState.selectedCategoryIds,
                 uncategorizedSelected = uiState.uncategorizedSelected,
+                unusableOnlySelected = uiState.unusableOnly,
                 onCategoryToggled = onCategoryToggled,
                 onUncategorizedToggled = onUncategorizedToggled,
+                onUnusableToggled = onUnusableToggled,
                 onFiltersCleared = onFiltersCleared,
                 onManageCategories = onManageCategories,
             )
@@ -99,7 +102,6 @@ fun InventoryContent(
                     items(uiState.products, key = { product -> product.id }) { product ->
                         ProductCard(
                             product = product,
-                            expiredQuantity = uiState.expiredQuantities[product.id] ?: 0.0,
                             onClick = {
                                 onEditProduct(product.id)
                             }
@@ -125,8 +127,10 @@ private fun CategoryChipsRow(
     categories: List<Category>,
     selectedCategoryIds: Set<String>,
     uncategorizedSelected: Boolean,
+    unusableOnlySelected: Boolean,
     onCategoryToggled: (String) -> Unit,
     onUncategorizedToggled: () -> Unit,
+    onUnusableToggled: () -> Unit,
     onFiltersCleared: () -> Unit,
     onManageCategories: () -> Unit,
 ) {
@@ -138,7 +142,7 @@ private fun CategoryChipsRow(
     ) {
         AppChip(
             label = "All",
-            selected = selectedCategoryIds.isEmpty() && !uncategorizedSelected,
+            selected = selectedCategoryIds.isEmpty() && !uncategorizedSelected && !unusableOnlySelected,
             onClick = onFiltersCleared,
         )
         categories.forEach { category ->
@@ -158,6 +162,13 @@ private fun CategoryChipsRow(
         )
 
         AppChip(
+            label = "Unusable",
+            selected = unusableOnlySelected,
+            onClick = onUnusableToggled,
+            leadingIcon = { Icon(MaterialSymbols.Rounded.Block, contentDescription = null) },
+        )
+
+        AppChip(
             label = "Category",
             selected = false,
             onClick = onManageCategories,
@@ -169,12 +180,12 @@ private fun CategoryChipsRow(
 }
 
 /**
- * one product of the list: icon, name, total quantity and its stock status
- * @param expiredQuantity how much of the product is already expired, which colors the quantity
- * line when there is any
+ * one product of the list: icon, the quantity that can still be used and its stock status; when a
+ * batch went past its expiration date that amount is shown too, since it is the reason the usable
+ * quantity dropped
  */
 @Composable
-private fun ProductCard(product: Product, expiredQuantity: Double, onClick: () -> Unit) {
+private fun ProductCard(product: Product, onClick: () -> Unit) {
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -197,13 +208,18 @@ private fun ProductCard(product: Product, expiredQuantity: Double, onClick: () -
                 Text(
                     text = "(${product.stock.formatQuantity()} ${product.unit})",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (expiredQuantity > 0.0) FontWeight.Bold else FontWeight.Normal,
                     color = when {
-                        expiredQuantity <= 0.0 -> MaterialTheme.colorScheme.onSurfaceVariant
-                        expiredQuantity >= product.stock -> MaterialTheme.colorScheme.error
-                        else -> WarningColor
+                        product.expiredStock > 0.0 -> WarningColor
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
+                if (product.expiredStock > 0.0) {
+                    Text(
+                        text = "${product.expiredStock.formatQuantity()} expired",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
             StockStatusIndicator(status = product.stockStatus())
         }
@@ -272,6 +288,7 @@ private fun PreviewInventory(products: List<Product>, query: String) {
             onSearchQueryChange = {},
             onCategoryToggled = {},
             onUncategorizedToggled = {},
+            onUnusableToggled = {},
             onFiltersCleared = {},
             onAddProduct = {},
             onEditProduct = {},

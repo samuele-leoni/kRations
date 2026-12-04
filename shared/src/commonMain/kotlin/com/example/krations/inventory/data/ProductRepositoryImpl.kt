@@ -14,6 +14,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * ProductRepository on top of the local database, every read and write is scoped to the current user
@@ -34,13 +36,22 @@ class ProductRepositoryImpl(
         query: String,
         categoryIds: Set<String>,
         includeUncategorized: Boolean,
+        unusableOnly: Boolean,
     ): Flow<List<Product>> {
         val ids = categoryIds.toList().ifEmpty { listOf(NO_CATEGORY_SENTINEL) }
         val noCategoryFilter = categoryIds.isEmpty() && !includeUncategorized
         // LIKE wildcards typed in the name are matched as the characters they are
         val pattern = query.trim().escapeLike()
         return currentUserProvider.userId.flatMapLatest { userId ->
-            productDao.searchProducts(pattern, ids, includeUncategorized, noCategoryFilter, userId)
+            productDao.searchProducts(
+                query = pattern,
+                categoryIds = ids,
+                includeUncategorized = includeUncategorized,
+                noCategoryFilter = noCategoryFilter,
+                ownerUserId = userId,
+                today = today(),
+                unusableOnly = unusableOnly,
+            )
                 .map { rows -> rows.map(ProductWithStock::toProduct) }
         }
     }
@@ -49,7 +60,7 @@ class ProductRepositoryImpl(
         observeProducts(query = "", categoryIds = emptySet(), includeUncategorized = false)
 
     override suspend fun getProduct(id: String): Product? =
-        productDao.getProductById(id, currentUserProvider.userId.value)?.toProduct()
+        productDao.getProductById(id, currentUserProvider.userId.value, today())?.toProduct()
 
     override suspend fun addProduct(
         name: String,
@@ -85,7 +96,7 @@ class ProductRepositoryImpl(
 
     override suspend fun updateProduct(product: Product) {
         val userId = currentUserProvider.userId.value
-        val existing = productDao.getProductById(product.id, userId)?.product ?: return
+        val existing = productDao.getProductRowById(product.id, userId) ?: return
         val timestamp = now().toString()
         productDao.updateProduct(
             existing.copy(
@@ -109,7 +120,7 @@ class ProductRepositoryImpl(
      */
     override suspend fun deleteProduct(id: String) {
         val userId = currentUserProvider.userId.value
-        val existing = productDao.getProductById(id, userId) ?: return
+        val existing = productDao.getProductRowById(id, userId) ?: return
         val timestamp = now().toString()
         val hiddenBatchIds = productDao.deleteProductWithBatches(
             deletedAt = timestamp,
@@ -119,7 +130,7 @@ class ProductRepositoryImpl(
         )
         // The product and each batch it took with it have to reach Supabase, otherwise the stock is
         // pulled back alive on the next reconciliation.
-        pendingSyncDao.enqueue(userId, SyncEntityType.PRODUCT, existing.product.id, timestamp)
+        pendingSyncDao.enqueue(userId, SyncEntityType.PRODUCT, existing.id, timestamp)
         hiddenBatchIds.forEach { batchId ->
             pendingSyncDao.enqueue(userId, SyncEntityType.INVENTORY_BATCH, batchId, timestamp)
         }
@@ -139,4 +150,10 @@ class ProductRepositoryImpl(
      */
     private fun String.escapeLike(): String =
         replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+    /**
+     * the day a batch stops being usable, written the way the batch table keeps its dates (yyyy-MM-dd)
+     */
+    private fun today(): String =
+        now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
 }
