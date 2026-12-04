@@ -42,7 +42,6 @@ class SupabaseSyncEngine(
             "A signed-in user is required to synchronize"
         }
         val pendingAtStart = pendingSyncDao.getPending(ownerUserId)
-        println("sync: pass started, ${pendingAtStart.size} local changes queued")
         runStage("categories") { syncCategories(ownerUserId) }
         runStage("products") { syncProducts(ownerUserId) }
         runStage("inventory_batches") { syncInventoryBatches(ownerUserId) }
@@ -55,7 +54,6 @@ class SupabaseSyncEngine(
                 revision = operation.revision,
             )
         }
-        println("sync: pass finished")
     }
 
     /**
@@ -190,10 +188,26 @@ class SupabaseSyncEngine(
         if (remoteWrites.isNotEmpty()) supabase.from("shopping_list_items").upsert(remoteWrites)
     }
 
-    // Compare parsed instants when possible; fall back to string ordering if parsing fails.
-    private fun isNewer(localUpdatedAt: String, remoteUpdatedAt: String): Boolean =
-        runCatching { Instant.parse(localUpdatedAt) > Instant.parse(remoteUpdatedAt) }
-            .getOrElse { localUpdatedAt > remoteUpdatedAt }
+    /**
+     * decides which copy of a row is newer by comparing the moments, never the text: the stamps written
+     * on this device end with Z and the ones coming back from Supabase end with +00:00, so a string
+     * comparison would let the format decide the winner
+     * @param localUpdatedAt the stamp of the stored row
+     * @param remoteUpdatedAt the stamp of the remote row
+     * @return true when the local row is newer, also when either stamp cannot be read: a value that
+     * cannot be understood must not overwrite what is on the device
+     */
+    private fun isNewer(localUpdatedAt: String, remoteUpdatedAt: String): Boolean {
+        val local = localUpdatedAt.toInstantOrNull()
+        val remote = remoteUpdatedAt.toInstantOrNull()
+        if (local == null || remote == null) return true
+        return local > remote
+    }
+
+    /**
+     * a stamp read as a moment, null when the text is not one
+     */
+    private fun String.toInstantOrNull(): Instant? = runCatching { Instant.parse(this) }.getOrNull()
 
     @Serializable
     private data class CategoryRecord(
