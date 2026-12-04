@@ -3,6 +3,7 @@ package com.example.krations.inventory.data.local.dao
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
+import androidx.room3.Transaction
 import androidx.room3.Upsert
 import androidx.room3.Update
 import com.example.krations.inventory.data.local.entity.ProductEntity
@@ -107,4 +108,66 @@ interface ProductDao {
             "WHERE id = :id AND ownerUserId = :ownerUserId",
     )
     suspend fun deleteProduct(deletedAt: String, updatedAt: String, id: String, ownerUserId: String)
+
+    /**
+     * hides a product together with the batches that are still live on it, as one transaction: no
+     * batch is left in the database without the product it belongs to, and the two writes cannot be
+     * seen half done
+     * @param deletedAt the time of the deletion, shared by the product and its batches
+     * @param updatedAt the same time, the rows count as modified too
+     * @param id the product being deleted
+     * @param ownerUserId the user owning the rows
+     * @return the ids of the batches hidden along with the product, so they can be queued for the
+     * sync as well
+     */
+    @Transaction
+    suspend fun deleteProductWithBatches(
+        deletedAt: String,
+        updatedAt: String,
+        id: String,
+        ownerUserId: String,
+    ): List<String> {
+        val batchIds = getLiveBatchIdsOfProduct(productId = id, ownerUserId = ownerUserId)
+        hideBatchesOfProduct(
+            deletedAt = deletedAt,
+            updatedAt = updatedAt,
+            productId = id,
+            ownerUserId = ownerUserId,
+        )
+        deleteProduct(
+            deletedAt = deletedAt,
+            updatedAt = updatedAt,
+            id = id,
+            ownerUserId = ownerUserId,
+        )
+        return batchIds
+    }
+
+    /**
+     * the batches of a product that are still live
+     * @param productId the product the batches belong to
+     * @param ownerUserId the user owning the batches
+     * @return the ids of the batches that would be hidden with the product
+     */
+    @Query(
+        "SELECT id FROM InventoryBatchEntity " +
+            "WHERE productId = :productId AND ownerUserId = :ownerUserId AND deletedAt IS NULL",
+    )
+    suspend fun getLiveBatchIdsOfProduct(productId: String, ownerUserId: String): List<String>
+
+    /**
+     * soft deletes every live batch of one product
+     * @param productId the product being deleted
+     * @return how many batches were hidden along with the product
+     */
+    @Query(
+        "UPDATE InventoryBatchEntity SET deletedAt = :deletedAt, updatedAt = :updatedAt " +
+            "WHERE productId = :productId AND ownerUserId = :ownerUserId AND deletedAt IS NULL",
+    )
+    suspend fun hideBatchesOfProduct(
+        deletedAt: String,
+        updatedAt: String,
+        productId: String,
+        ownerUserId: String,
+    ): Int
 }

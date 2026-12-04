@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
@@ -47,6 +46,7 @@ class ShoppingListViewModel(
             },
             selectedTab = tab,
             searchQuery = query,
+            reminderItems = items.filter { !it.isPurchased },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -54,10 +54,21 @@ class ShoppingListViewModel(
         initialValue = ShoppingListUiState(),
     )
 
-    fun increaseQuantity(item: ShoppingListItem) =
+    /**
+     * raises the amount to buy; an item already bought is a record of what was picked up, so its
+     * amount is not stepped anymore
+     */
+    fun increaseQuantity(item: ShoppingListItem) {
+        if (item.isPurchased) return
         updateItem(item.copy(quantityNeeded = item.quantityNeeded + 1))
+    }
 
+    /**
+     * lowers the amount to buy, which stays at one, and does nothing on a bought item for the same
+     * reason as above
+     */
     fun decreaseQuantity(item: ShoppingListItem) {
+        if (item.isPurchased) return
         item.quantityNeeded.takeIf { it > 1 }?.let {
             updateItem(item.copy(quantityNeeded = it - 1))
         }
@@ -85,19 +96,29 @@ class ShoppingListViewModel(
         }
     }
 
+    /**
+     * removes the purchased items that are on the screen: with something typed in the search the list
+     * shown is a subset, and what the user cannot see must not disappear
+     */
     fun deletePurchasedItems() {
-        viewModelScope.launch { repository.deletePurchasedItems() }
+        viewModelScope.launch {
+            repository.deleteItems(uiState.value.items.filter { it.isPurchased }.map { it.id })
+        }
     }
 
     fun setItemPurchased(item: ShoppingListItem, quantity: Double, expirationDate: String?) {
         viewModelScope.launch { setItemPurchasedUseCase(item, quantity, expirationDate) }
     }
 
+    /**
+     * buys the items on the screen, following the same rule as the removal: the bulk action works on
+     * the list the user is looking at, not on the whole account
+     */
     fun setAllItemsPurchased() {
         viewModelScope.launch {
-            repository.observeItems().first()
-                .filter { !it.isPurchased }
-                .forEach { setItemPurchasedUseCase(it, it.quantityNeeded, null) }
+            uiState.value.items.filter { !it.isPurchased }.forEach {
+                setItemPurchasedUseCase(it, it.quantityNeeded, null)
+            }
         }
     }
 

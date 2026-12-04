@@ -24,7 +24,9 @@ val productUnits = listOf(
  */
 data class BatchDraft(
     val batchId: String? = null,
-    val quantity: Int = 1,
+    // a Double like the stored quantity, so a batch that already holds fractions is not rounded away
+    // when the product is saved; the stepper still moves it by one
+    val quantity: Double = 1.0,
     val expirationDate: String? = null,
 )
 

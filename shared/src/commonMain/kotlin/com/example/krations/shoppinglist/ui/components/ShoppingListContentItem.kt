@@ -35,7 +35,9 @@ fun ShoppingListContentItem(
 ) {
     AppCard(
         modifier = modifier.fillMaxWidth(),
-        onClick = onClick,
+        // the rows already bought open nothing: the editor would let the amount of a completed
+        // purchase be changed, and the list keeps what was bought as a record
+        onClick = if (item.isPurchased) null else onClick,
     ) {
         Row(
             modifier = Modifier
@@ -64,11 +66,20 @@ fun ShoppingListContentItem(
                     }
                 }
 
-                QuantityStepper(
-                    value = item.quantityNeeded.formatQuantity(),
-                    onDecrease = onDecrease,
-                    onIncrease = onIncrease,
-                )
+                if (item.isPurchased) {
+                    // a bought item is a record of what was picked up: the amount is shown, not
+                    // stepped, and the only thing left to do with the row is remove it
+                    Text(
+                        text = item.quantityNeeded.formatQuantity(),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                } else {
+                    QuantityStepper(
+                        value = item.quantityNeeded.formatQuantity(),
+                        onDecrease = onDecrease,
+                        onIncrease = onIncrease,
+                    )
+                }
             }
 
             if (item.isPurchased) {

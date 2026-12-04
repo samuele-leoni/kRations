@@ -9,7 +9,7 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
-import com.example.krations.core.data.SyncStatus
+import com.example.krations.core.data.SyncDisplayState
 import com.example.krations.core.navigation.ui.SectionScaffold
 import com.example.krations.home.ui.HomeScreen
 import com.example.krations.inventory.ui.InventoryScreen
@@ -25,20 +25,14 @@ import com.example.krations.shoppinglist.ui.ShoppingListScreen
  * @param state the section that is shown and the routes opened on top of it
  * @param onProfileClick opens the account menu, or the sign in screen when there is no account
  * @param onSyncClick asks for a synchronization now
- * @param isSyncing true while a synchronization is running
- * @param syncStatus how the synchronization stands, shown under the title
- * @param pendingChanges how many local changes are still waiting for Supabase
- * @param syncError the message of a synchronization that did not go through
+ * @param syncState what the header says about the synchronization, read by every section frame
  */
 @Composable
 fun AppNavigation(
     state: AppNavigationState,
     onProfileClick: () -> Unit,
     onSyncClick: () -> Unit,
-    isSyncing: State<Boolean>,
-    syncStatus: SyncStatus,
-    pendingChanges: Int,
-    syncError: String?,
+    syncState: State<SyncDisplayState>,
     modifier: Modifier = Modifier,
 ) {
     NavDisplay(
@@ -57,10 +51,7 @@ fun AppNavigation(
                         onSelectSection = state::select,
                         onProfileClick = onProfileClick,
                         onSyncClick = onSyncClick,
-                        isSyncing = isSyncing,
-                        syncStatus = syncStatus,
-                        pendingChanges = pendingChanges,
-                        syncError = syncError,
+                        syncState = syncState,
                     ) {
                         HomeScreen(
                             onAddProduct = { state.push(AppRoute.AddProduct) },
@@ -75,10 +66,7 @@ fun AppNavigation(
                         onSelectSection = state::select,
                         onProfileClick = onProfileClick,
                         onSyncClick = onSyncClick,
-                        isSyncing = isSyncing,
-                        syncStatus = syncStatus,
-                        pendingChanges = pendingChanges,
-                        syncError = syncError,
+                        syncState = syncState,
                     ) {
                         InventoryScreen(
                             onAddProduct = { state.push(AppRoute.AddProduct) },
@@ -94,10 +82,7 @@ fun AppNavigation(
                         onSelectSection = state::select,
                         onProfileClick = onProfileClick,
                         onSyncClick = onSyncClick,
-                        isSyncing = isSyncing,
-                        syncStatus = syncStatus,
-                        pendingChanges = pendingChanges,
-                        syncError = syncError,
+                        syncState = syncState,
                     ) {
                         ShoppingListScreen(modifier = Modifier.fillMaxSize())
                     }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock.System.now
 import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,10 +42,10 @@ class SupabaseSyncEngine(
             "A signed-in user is required to synchronize"
         }
         val pendingAtStart = pendingSyncDao.getPending(ownerUserId)
-        syncCategories(ownerUserId)
-        syncProducts(ownerUserId)
-        syncInventoryBatches(ownerUserId)
-        syncShoppingListItems(ownerUserId)
+        runStage("categories") { syncCategories(ownerUserId) }
+        runStage("products") { syncProducts(ownerUserId) }
+        runStage("inventory_batches") { syncInventoryBatches(ownerUserId) }
+        runStage("shopping_list_items") { syncShoppingListItems(ownerUserId) }
         pendingAtStart.forEach { operation ->
             pendingSyncDao.removeIfUnchanged(
                 ownerUserId = operation.ownerUserId,
@@ -52,6 +53,21 @@ class SupabaseSyncEngine(
                 entityId = operation.entityId,
                 revision = operation.revision,
             )
+        }
+    }
+
+    /**
+     * runs one table of the reconciliation and names the one that failed: without this a refused row
+     * or a lost connection collapses into a single generic message in the UI and cannot be traced
+     */
+    private suspend fun runStage(name: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            println("sync: stage $name failed: ${error::class.simpleName}: ${error.message}")
+            throw error
         }
     }
 
@@ -145,6 +161,12 @@ class SupabaseSyncEngine(
     }
 
     private suspend fun syncShoppingListItems(ownerUserId: String) {
+        // rows the server refuses are repaired before the table is compared: one item without a unit
+        // or with nothing to buy makes the push of the whole table fail, on every pass, and the local
+        // changes would never reach the account anymore
+        val repairedAt = now().toString()
+        shoppingListDao.fillMissingUnits(ownerUserId, repairedAt)
+        shoppingListDao.raiseEmptyQuantities(ownerUserId, repairedAt)
         val local = shoppingListDao.getRowsForSync(ownerUserId).associateBy { it.id }
         val remote = supabase.from("shopping_list_items").select {
             filter { eq("owner_user_id", ownerUserId) }
@@ -166,10 +188,26 @@ class SupabaseSyncEngine(
         if (remoteWrites.isNotEmpty()) supabase.from("shopping_list_items").upsert(remoteWrites)
     }
 
-    // Compare parsed instants when possible; fall back to string ordering if parsing fails.
-    private fun isNewer(localUpdatedAt: String, remoteUpdatedAt: String): Boolean =
-        runCatching { Instant.parse(localUpdatedAt) > Instant.parse(remoteUpdatedAt) }
-            .getOrElse { localUpdatedAt > remoteUpdatedAt }
+    /**
+     * decides which copy of a row is newer by comparing the moments, never the text: the stamps written
+     * on this device end with Z and the ones coming back from Supabase end with +00:00, so a string
+     * comparison would let the format decide the winner
+     * @param localUpdatedAt the stamp of the stored row
+     * @param remoteUpdatedAt the stamp of the remote row
+     * @return true when the local row is newer, also when either stamp cannot be read: a value that
+     * cannot be understood must not overwrite what is on the device
+     */
+    private fun isNewer(localUpdatedAt: String, remoteUpdatedAt: String): Boolean {
+        val local = localUpdatedAt.toInstantOrNull()
+        val remote = remoteUpdatedAt.toInstantOrNull()
+        if (local == null || remote == null) return true
+        return local > remote
+    }
+
+    /**
+     * a stamp read as a moment, null when the text is not one
+     */
+    private fun String.toInstantOrNull(): Instant? = runCatching { Instant.parse(this) }.getOrNull()
 
     @Serializable
     private data class CategoryRecord(

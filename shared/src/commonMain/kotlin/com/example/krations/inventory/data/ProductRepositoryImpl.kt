@@ -37,8 +37,10 @@ class ProductRepositoryImpl(
     ): Flow<List<Product>> {
         val ids = categoryIds.toList().ifEmpty { listOf(NO_CATEGORY_SENTINEL) }
         val noCategoryFilter = categoryIds.isEmpty() && !includeUncategorized
+        // LIKE wildcards typed in the name are matched as the characters they are
+        val pattern = query.trim().escapeLike()
         return currentUserProvider.userId.flatMapLatest { userId ->
-            productDao.searchProducts(query.trim(), ids, includeUncategorized, noCategoryFilter, userId)
+            productDao.searchProducts(pattern, ids, includeUncategorized, noCategoryFilter, userId)
                 .map { rows -> rows.map(ProductWithStock::toProduct) }
         }
     }
@@ -101,17 +103,26 @@ class ProductRepositoryImpl(
         pendingSyncDao.enqueue(userId, SyncEntityType.PRODUCT, product.id, timestamp)
     }
 
-    override suspend fun deleteProduct(id: String) = now().toString().let { timestamp ->
+    /**
+     * hides the product and, in the same transaction, the batches that were still live on it, so no
+     * stock row is left behind pointing at a product that is gone
+     */
+    override suspend fun deleteProduct(id: String) {
         val userId = currentUserProvider.userId.value
-        val existing = productDao.getProductById(id, userId) ?: return@let
-        productDao.deleteProduct(
+        val existing = productDao.getProductById(id, userId) ?: return
+        val timestamp = now().toString()
+        val hiddenBatchIds = productDao.deleteProductWithBatches(
             deletedAt = timestamp,
             updatedAt = timestamp,
             id = id,
             ownerUserId = userId,
         )
-        // Queue the soft delete so it propagates to Supabase during reconciliation.
+        // The product and each batch it took with it have to reach Supabase, otherwise the stock is
+        // pulled back alive on the next reconciliation.
         pendingSyncDao.enqueue(userId, SyncEntityType.PRODUCT, existing.product.id, timestamp)
+        hiddenBatchIds.forEach { batchId ->
+            pendingSyncDao.enqueue(userId, SyncEntityType.INVENTORY_BATCH, batchId, timestamp)
+        }
     }
 
     private companion object {
@@ -121,4 +132,11 @@ class ProductRepositoryImpl(
          */
         private const val NO_CATEGORY_SENTINEL = "no-category-selected"
     }
+
+    /**
+     * escapes the wildcards of a LIKE pattern, the backslash first so the escapes added after it are
+     * not escaped again, matching the ESCAPE clause of the search query
+     */
+    private fun String.escapeLike(): String =
+        replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 }

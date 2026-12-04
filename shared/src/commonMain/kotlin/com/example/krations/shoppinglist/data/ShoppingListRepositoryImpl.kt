@@ -35,9 +35,9 @@ class ShoppingListRepositoryImpl(
         val item = ShoppingListItemEntity(
             id = Uuid.random().toString(),
             productId = productId,
-            name = name,
-            quantityNeeded = quantityNeeded,
-            unit = unit,
+            name = name.trim(),
+            quantityNeeded = quantityNeeded.storableQuantity(),
+            unit = unit.storableUnit(),
             isPurchased = false,
             purchasedQuantity = 0.0,
             purchasedAt = null,
@@ -58,9 +58,9 @@ class ShoppingListRepositoryImpl(
         dao.updateItem(
             existing.copy(
                 productId = item.productId,
-                name = item.name,
-                quantityNeeded = item.quantityNeeded,
-                unit = item.unit,
+                name = item.name.trim(),
+                quantityNeeded = item.quantityNeeded.storableQuantity(),
+                unit = item.unit.storableUnit(),
                 isPurchased = item.isPurchased,
                 purchasedQuantity = item.purchasedQuantity,
                 purchasedAt = item.purchasedAt,
@@ -84,14 +84,20 @@ class ShoppingListRepositoryImpl(
         pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, id, timestamp)
     }
 
-    override suspend fun deletePurchasedItems() {
+    /**
+     * hides the items of a confirmed bulk action and queues every one of them, so the removal reaches
+     * the account instead of walking back in on the next reconciliation
+     */
+    override suspend fun deleteItems(ids: List<String>) {
+        if (ids.isEmpty()) return
         val userId = currentUserProvider.userId.value
-        val ids = dao.getRowsForSync(userId)
-            .filter { it.isPurchased && it.deletedAt == null }
-            .map { it.id }
         val timestamp = now().toString()
-        dao.deletePurchasedItems(timestamp, userId)
-        // Queue every purchased item marked for bulk deletion.
+        dao.deleteItems(
+            ids = ids,
+            deletedAt = timestamp,
+            updatedAt = timestamp,
+            ownerUserId = userId,
+        )
         ids.forEach { pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, it, timestamp) }
     }
 
@@ -104,12 +110,24 @@ class ShoppingListRepositoryImpl(
         pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, id, timestamp)
     }
 
-    override suspend fun setAllItemsPurchased() {
-        val userId = currentUserProvider.userId.value
-        val ids = dao.getRowsForSync(userId).filter { it.deletedAt == null }.map { it.id }
-        val timestamp = now().toString()
-        dao.setPurchasedAll(timestamp, userId)
-        // Queue every item whose purchase state changed in the bulk update.
-        ids.forEach { pendingSyncDao.enqueue(userId, SyncEntityType.SHOPPING_LIST_ITEM, it, timestamp) }
+    private companion object {
+        /**
+         * Supabase refuses a shopping item that has no unit or has nothing to buy, and one refused
+         * row fails the push of the whole table: the two columns stay inside those rules before they
+         * reach the database
+         */
+        private const val DEFAULT_UNIT = "unit"
+        private const val DEFAULT_QUANTITY = 1.0
     }
+
+    /**
+     * a unit the remote accepts, blank text falls back to the placeholder a product uses when it has
+     * no unit either
+     */
+    private fun String.storableUnit(): String = trim().ifEmpty { DEFAULT_UNIT }
+
+    /**
+     * a quantity the remote accepts, zero and negative numbers become the default
+     */
+    private fun Double.storableQuantity(): Double = takeIf { it > 0.0 } ?: DEFAULT_QUANTITY
 }

@@ -9,6 +9,7 @@ import com.example.krations.core.data.SupabaseSyncEngine
 import com.example.krations.core.database.PendingSyncDao
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.retryWhen
@@ -41,6 +42,9 @@ data class AuthUiState(
     val pendingChanges: Int = 0,
     val message: String? = null,
     val error: String? = null,
+    // what the synchronization has to say, kept apart from the sign in messages: the header shows it
+    // under the title, and a failed sign in must not be read as a failed sync
+    val syncError: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -55,6 +59,10 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState = _uiState.asStateFlow()
     private var syncRequestedWhileRunning = false
+    private var syncJob: Job? = null
+
+    // how long one reconciliation pass may take before it is given up on
+    private val syncTimeout = 45.seconds
 
     // Observe session, connectivity, queued edits, and Realtime events to keep app sync state current.
     init {
@@ -193,11 +201,18 @@ class AuthViewModel(
         }
 
         syncRequestedWhileRunning = false
-        _uiState.update { it.copy(syncing = true, syncStatus = SyncStatus.Syncing, error = null) }
-        viewModelScope.launch {
+        _uiState.update {
+            it.copy(
+                syncing = true,
+                syncStatus = SyncStatus.Syncing,
+                error = null,
+                syncError = null,
+            )
+        }
+        syncJob = viewModelScope.launch {
             var succeeded = false
             try {
-                withTimeout(45.seconds) {
+                withTimeout(syncTimeout) {
                     supabaseSyncEngine.synchronize(userId)
                 }
                 succeeded = true
@@ -209,26 +224,60 @@ class AuthViewModel(
                     )
                 }
             } catch (_: TimeoutCancellationException) {
+                println("synchronization gave up after ${syncTimeout}s without finishing")
                 _uiState.update {
                     it.copy(
                         syncStatus = SyncStatus.Failed,
-                        error = "Synchronization timed out. Check your connection and try again.",
+                        syncError = "Synchronization timed out. Check your connection and try again.",
                     )
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
+                println("synchronization failed: ${error::class.simpleName}: ${error.message}")
                 _uiState.update {
                     it.copy(
                         syncStatus = SyncStatus.Failed,
-                        error = synchronizationError(error),
+                        syncError = synchronizationError(error),
                     )
                 }
             } finally {
-                val runAgain = succeeded && syncRequestedWhileRunning
+                val requestedDuringPass = syncRequestedWhileRunning
                 syncRequestedWhileRunning = false
-                _uiState.update { it.copy(syncing = false) }
-                if (runAgain) synchronizeNow()
+                // the flag comes down first, and the "Syncing" label with it: the line under the title
+                // is drawn from syncStatus, so a pass that is over must never leave it at Syncing,
+                // which is what kept the spinner on screen while nothing was running
+                _uiState.update {
+                    it.copy(
+                        syncing = false,
+                        syncStatus = if (it.syncStatus == SyncStatus.Syncing) {
+                            SyncStatus.Idle
+                        } else {
+                            it.syncStatus
+                        },
+                    )
+                }
+                syncJob = null
+                // a change queued during this pass, or rows still sitting in the outbox, need one more
+                // pass: the queue is re-read instead of trusting the flag the triggers set
+                val queued = runCatching { pendingSyncDao.getPendingCount(userId) }.getOrDefault(0)
+                if (succeeded && (requestedDuringPass || queued > 0)) synchronizeNow()
+            }
+        }
+        // a pass that outlives its own timeout must not hold the status hostage: the spinner and the
+        // disabled button would never come back, and no later change would be pushed
+        viewModelScope.launch {
+            delay(syncTimeout + 5.seconds)
+            if (!_uiState.value.syncing) return@launch
+            println("synchronization is still marked running after ${syncTimeout + 5.seconds}, giving up on it")
+            syncJob?.cancel()
+            syncJob = null
+            _uiState.update {
+                it.copy(
+                    syncing = false,
+                    syncStatus = SyncStatus.Failed,
+                    syncError = "Synchronization is taking too long. Check your connection and try again.",
+                )
             }
         }
     }
@@ -258,6 +307,7 @@ class AuthViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null, message = null) }
             runCatching { supabase.auth.signOut() }.onFailure { error ->
+                println("sign out failed: ${error::class.simpleName}: ${error.message}")
                 _uiState.update {
                     it.copy(loading = false, error = "Could not sign out. Please try again.")
                 }
@@ -265,7 +315,7 @@ class AuthViewModel(
         }
     }
 
-    fun clearFeedback() = _uiState.update { it.copy(message = null, error = null) }
+    fun clearFeedback() = _uiState.update { it.copy(message = null, error = null, syncError = null) }
 
     // Map Supabase and network failures to concise messages that are safe to show in the UI.
     private fun authenticationError(error: Throwable, signingUp: Boolean): String {

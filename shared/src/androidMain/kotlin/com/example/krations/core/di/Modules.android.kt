@@ -71,7 +71,9 @@ private class AndroidConnectivityMonitor(context: Context) : ConnectivityMonitor
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            mutableIsOnline.value = false
+            // a network that just came up may not be validated yet, but forcing the state to offline
+            // here drops the reconnect trigger: the answer comes from the network capabilities
+            mutableIsOnline.value = isValidated(network)
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
