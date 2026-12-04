@@ -42,6 +42,9 @@ data class AuthUiState(
     val pendingChanges: Int = 0,
     val message: String? = null,
     val error: String? = null,
+    // what the synchronization has to say, kept apart from the sign in messages: the header shows it
+    // under the title, and a failed sign in must not be read as a failed sync
+    val syncError: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -198,7 +201,14 @@ class AuthViewModel(
         }
 
         syncRequestedWhileRunning = false
-        _uiState.update { it.copy(syncing = true, syncStatus = SyncStatus.Syncing, error = null) }
+        _uiState.update {
+            it.copy(
+                syncing = true,
+                syncStatus = SyncStatus.Syncing,
+                error = null,
+                syncError = null,
+            )
+        }
         syncJob = viewModelScope.launch {
             var succeeded = false
             try {
@@ -218,7 +228,7 @@ class AuthViewModel(
                 _uiState.update {
                     it.copy(
                         syncStatus = SyncStatus.Failed,
-                        error = "Synchronization timed out. Check your connection and try again.",
+                        syncError = "Synchronization timed out. Check your connection and try again.",
                     )
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
@@ -228,7 +238,7 @@ class AuthViewModel(
                 _uiState.update {
                     it.copy(
                         syncStatus = SyncStatus.Failed,
-                        error = synchronizationError(error),
+                        syncError = synchronizationError(error),
                     )
                 }
             } finally {
@@ -266,7 +276,7 @@ class AuthViewModel(
                 it.copy(
                     syncing = false,
                     syncStatus = SyncStatus.Failed,
-                    error = "Synchronization is taking too long. Check your connection and try again.",
+                    syncError = "Synchronization is taking too long. Check your connection and try again.",
                 )
             }
         }
@@ -305,7 +315,7 @@ class AuthViewModel(
         }
     }
 
-    fun clearFeedback() = _uiState.update { it.copy(message = null, error = null) }
+    fun clearFeedback() = _uiState.update { it.copy(message = null, error = null, syncError = null) }
 
     // Map Supabase and network failures to concise messages that are safe to show in the UI.
     private fun authenticationError(error: Throwable, signingUp: Boolean): String {

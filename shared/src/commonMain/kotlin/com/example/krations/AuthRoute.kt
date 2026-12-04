@@ -49,7 +49,7 @@ fun AuthRoute() {
             isSyncing = authState.syncing,
             syncStatus = authState.syncStatus,
             pendingChanges = authState.pendingChanges,
-            syncError = authState.error,
+            syncError = authState.syncError,
             onSyncClick = authViewModel::synchronizeNow,
             onProfileClick = {
                 if (authState.authenticated) showAccount = true else showAuth = true
