@@ -63,7 +63,7 @@ fun ShoppingListScreen(
     }
     if (showReminderSheet) {
         ShoppingListReminder(
-            items = uiState.items,
+            items = uiState.reminderItems,
             onDismiss = { showReminderSheet = false },
             onConfirm = { itemNames, reminderDate ->
                 viewModel.setReminder(itemNames, reminderDate)

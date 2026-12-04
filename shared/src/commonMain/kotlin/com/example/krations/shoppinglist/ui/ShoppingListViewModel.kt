@@ -47,6 +47,7 @@ class ShoppingListViewModel(
             },
             selectedTab = tab,
             searchQuery = query,
+            reminderItems = items.filter { !it.isPurchased },
         )
     }.stateIn(
         scope = viewModelScope,
