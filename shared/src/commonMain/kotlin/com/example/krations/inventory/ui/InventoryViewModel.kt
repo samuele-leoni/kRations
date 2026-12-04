@@ -2,8 +2,6 @@ package com.example.krations.inventory.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.krations.alerts.domain.ExpirationRules
-import com.example.krations.alerts.domain.ExpiringItemsRepository
 import com.example.krations.core.state.STOP_TIMEOUT
 import com.example.krations.inventory.domain.CategoryRepository
 import com.example.krations.inventory.domain.ProductRepository
@@ -17,41 +15,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock.System.now
 
 /**
- * the inventory screen state: the filters the user picks and the products, categories and expired
- * quantities that go with them
- * @param productRepository source of the filtered products
+ * the inventory screen state: the filters the user picks and the products and categories that go
+ * with them
+ * @param productRepository source of the filtered products, each carrying its usable stock
  * @param categoryRepository source of the categories shown in the filter row
- * @param expiringItemsRepository source of the expired quantities
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class InventoryViewModel(
     productRepository: ProductRepository,
     categoryRepository: CategoryRepository,
-    expiringItemsRepository: ExpiringItemsRepository,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
     private val selectedCategoryIds = MutableStateFlow<Set<String>>(emptySet())
     private val uncategorizedSelected = MutableStateFlow(false)
-
-    /**
-     * expired quantity of each product, by product id
-     */
-    private val expiredQuantities = expiringItemsRepository.observeItems().map { items ->
-        val today = now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-        items.filter {
-            ExpirationRules.isExpired(it.expirationDate, today)
-        }.groupBy { it.productId }
-            .mapValues { (_, batches) -> batches.sumOf { it.quantity } }
-    }
+    private val unusableOnly = MutableStateFlow(false)
 
     /**
      * changes the text of the search field
@@ -79,50 +61,65 @@ class InventoryViewModel(
     }
 
     /**
+     * shows only the products holding a batch that went past its expiration date, the ones that are
+     * not usable anymore even though the stock is still on the books
+     */
+    fun onUnusableToggled() {
+        unusableOnly.update { current -> !current }
+    }
+
+    /**
      * drops every filter, the row goes back to All
      */
     fun onFiltersCleared() {
         selectedCategoryIds.value = emptySet()
         uncategorizedSelected.value = false
+        unusableOnly.value = false
+    }
+
+    /**
+     * the filters as one value, so the chips and the list read the same selection
+     */
+    private val filters = combine(
+        searchQuery,
+        selectedCategoryIds,
+        uncategorizedSelected,
+        unusableOnly,
+    ) { query, categoryIds, uncategorized, unusable ->
+        Filters(query.trim(), categoryIds, uncategorized, unusable)
     }
 
     /**
      * the products of the current selection, the text is debounced so typing does not restart the
      * query on every keystroke
      */
-    private val products =
-        combine(
-            searchQuery,
-            selectedCategoryIds,
-            uncategorizedSelected
-        ) { query, categoryIds, uncategorized ->
-            Filters(query.trim(), categoryIds, uncategorized)
+    private val products = filters
+        .debounce(TEXT_DEBOUNCE)
+        .flatMapLatest { filter ->
+            productRepository.observeProducts(
+                query = filter.query,
+                categoryIds = filter.categoryIds,
+                includeUncategorized = filter.includeUncategorized,
+                unusableOnly = filter.unusable,
+            )
         }
-            .debounce(TEXT_DEBOUNCE)
-            .flatMapLatest { (query, categoryIds, uncategorized) ->
-                productRepository.observeProducts(query, categoryIds, uncategorized)
-            }
 
     /**
-     * what the screen shows, rebuilt whenever a filter, a product, a category or an expired
-     * quantity changes
+     * what the screen shows, rebuilt whenever a filter, a product or a category changes
      */
     val uiState: StateFlow<InventoryUiState> = combine(
         products,
         categoryRepository.observeCategories(),
-        searchQuery,
-        selectedCategoryIds,
-        uncategorizedSelected,
-    ) { items, categories, query, categoryIds, uncategorized ->
+        filters,
+    ) { items, categories, filter ->
         InventoryUiState(
             products = items,
             categories = categories,
-            searchQuery = query,
-            selectedCategoryIds = categoryIds,
-            uncategorizedSelected = uncategorized,
+            searchQuery = filter.query,
+            selectedCategoryIds = filter.categoryIds,
+            uncategorizedSelected = filter.includeUncategorized,
+            unusableOnly = filter.unusable,
         )
-    }.combine(expiredQuantities) { state, quantities ->
-        state.copy(expiredQuantities = quantities)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT),
@@ -130,12 +127,13 @@ class InventoryViewModel(
     )
 
     /**
-     * the three filters folded into one value, so they are debounced and queried together
+     * the filters folded into one value, so they are debounced and queried together
      */
     private data class Filters(
         val query: String,
         val categoryIds: Set<String>,
         val includeUncategorized: Boolean,
+        val unusable: Boolean,
     )
 
     companion object {

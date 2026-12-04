@@ -10,8 +10,9 @@ import com.example.krations.inventory.domain.model.InventoryBatch
 import com.example.krations.inventory.domain.model.Product
 
 /**
- * maps a product row and its aggregated quantity to the domain model, stock comes from the sum of
- * the live batches
+ * maps a product row and its aggregated quantities to the domain model: the stock is what the live
+ * batches hold minus the batches that went past their expiration date, so an expired batch stops
+ * counting as soon as the day arrives and the product falls to Low Stock or Out of Stock on its own
  */
 fun ProductWithStock.toProduct(): Product = Product(
     id = product.id,
@@ -22,7 +23,8 @@ fun ProductWithStock.toProduct(): Product = Product(
     categoryId = product.categoryId,
     minQuantity = product.minQuantity,
     expiryAlertDays = product.expiryAlertDays,
-    stock = totalQuantity,
+    stock = totalQuantity - expiredQuantity,
+    expiredStock = expiredQuantity,
 )
 
 /**

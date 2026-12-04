@@ -5,16 +5,19 @@ import kotlinx.coroutines.flow.Flow
 
 interface ProductRepository {
     /**
-     * observes the products matching a text search and a category selection
+     * observes the products matching a text search, a category selection and the unusable filter
      * @param query text matched against name and description ignoring case, blank means no text filter
      * @param categoryIds the categories to keep, an empty set means no category filter
      * @param includeUncategorized whether products without a category are kept too
+     * @param unusableOnly true to keep only the products holding a batch that went past its
+     * expiration date, which is the filter behind the Unusable chip
      * @return a flow of the current user's not deleted products ordered by name, each with its stock
      */
     fun observeProducts(
         query: String,
         categoryIds: Set<String>,
         includeUncategorized: Boolean,
+        unusableOnly: Boolean = false,
     ): Flow<List<Product>>
 
     /**

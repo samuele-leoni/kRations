@@ -14,16 +14,22 @@ import kotlinx.coroutines.flow.Flow
 interface ProductDao {
     /**
      * the not deleted products of one user matching a text search and a category selection, each
-     * joined with its stock summed over its not deleted batches
+     * joined with its batches that are not deleted: the whole quantity and the part of it that is
+     * past its expiration date, which cannot be used anymore
      * @param query matched with LIKE against name and description, blank means no text filter
      * @param categoryIds the categories to keep; an empty list matches nothing
      * @param includeUncategorized whether products without a category are kept too
      * @param noCategoryFilter true to ignore the category selection entirely
      * @param ownerUserId the user owning the products
-     * @return a flow of products with their total quantity ordered by name ignoring case
+     * @param today the current date as yyyy-MM-dd, the day a batch stops being usable
+     * @param unusableOnly true to keep only the products that hold an expired batch, the filter
+     * behind the Unusable chip
+     * @return a flow of products with their quantities ordered by name ignoring case
      */
     @Query(
-        "SELECT p.*, COALESCE(SUM(b.quantity), 0) AS totalQuantity " +
+        "SELECT p.*, COALESCE(SUM(b.quantity), 0) AS totalQuantity, " +
+            "COALESCE(SUM(CASE WHEN b.expirationDate IS NOT NULL AND b.expirationDate < :today " +
+            "THEN b.quantity ELSE 0 END), 0) AS expiredQuantity " +
             "FROM ProductEntity p " +
             "LEFT JOIN InventoryBatchEntity b ON b.productId = p.id AND b.ownerUserId = p.ownerUserId " +
             "AND b.deletedAt IS NULL " +
@@ -34,6 +40,8 @@ interface ProductDao {
             "AND (:query = '' OR p.name LIKE '%' || :query || '%' ESCAPE '\\' " +
             "OR p.description LIKE '%' || :query || '%' ESCAPE '\\') " +
             "GROUP BY p.id " +
+            "HAVING (:unusableOnly = 0 OR SUM(CASE WHEN b.expirationDate IS NOT NULL " +
+            "AND b.expirationDate < :today THEN b.quantity ELSE 0 END) > 0) " +
             "ORDER BY p.name COLLATE NOCASE ASC",
     )
     fun searchProducts(
@@ -42,16 +50,21 @@ interface ProductDao {
         includeUncategorized: Boolean,
         noCategoryFilter: Boolean,
         ownerUserId: String,
+        today: String,
+        unusableOnly: Boolean,
     ): Flow<List<ProductWithStock>>
 
     /**
-     * a single product with its stock summed over its not deleted batches
+     * a single product with its batches that are not deleted, whole quantity and the expired part of it
      * @param id the product id
      * @param ownerUserId the user owning the product
-     * @return the product with its total quantity, or null if it is deleted or owned by someone else
+     * @param today the current date as yyyy-MM-dd, the day a batch stops being usable
+     * @return the product with its quantities, or null if it is deleted or owned by someone else
      */
     @Query(
-        "SELECT p.*, COALESCE(SUM(b.quantity), 0) AS totalQuantity " +
+        "SELECT p.*, COALESCE(SUM(b.quantity), 0) AS totalQuantity, " +
+            "COALESCE(SUM(CASE WHEN b.expirationDate IS NOT NULL AND b.expirationDate < :today " +
+            "THEN b.quantity ELSE 0 END), 0) AS expiredQuantity " +
             "FROM ProductEntity p " +
             "LEFT JOIN InventoryBatchEntity b ON b.productId = p.id AND b.ownerUserId = p.ownerUserId " +
             "AND b.deletedAt IS NULL " +
@@ -60,7 +73,20 @@ interface ProductDao {
             "AND p.ownerUserId = :ownerUserId " +
             "GROUP BY p.id",
     )
-    suspend fun getProductById(id: String, ownerUserId: String): ProductWithStock?
+    suspend fun getProductById(id: String, ownerUserId: String, today: String): ProductWithStock?
+
+    /**
+     * the row of one product with no batch aggregate, which is all that is needed to know the product
+     * exists and to rewrite it
+     * @param id the product id
+     * @param ownerUserId the user owning the product
+     * @return the row, or null when the product is deleted or owned by someone else
+     */
+    @Query(
+        "SELECT * FROM ProductEntity " +
+            "WHERE id = :id AND ownerUserId = :ownerUserId AND deletedAt IS NULL",
+    )
+    suspend fun getProductRowById(id: String, ownerUserId: String): ProductEntity?
 
     /**
      * finds a product by name ignoring case and surrounding spaces, the oldest match wins

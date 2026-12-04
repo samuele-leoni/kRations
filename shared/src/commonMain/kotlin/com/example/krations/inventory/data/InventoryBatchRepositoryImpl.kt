@@ -43,7 +43,7 @@ class InventoryBatchRepositoryImpl(
     ): AddQuantityResult {
         require(quantity > 0.0) { "addQuantity needs a positive quantity, got $quantity" }
         val userId = currentUserProvider.userId.value
-        if (productDao.getProductById(productId, userId) == null) {
+        if (productDao.getProductRowById(productId, userId) == null) {
             return AddQuantityResult.UnknownProduct(productId)
         }
 
@@ -95,7 +95,7 @@ class InventoryBatchRepositoryImpl(
     override suspend fun addBatch(productId: String, quantity: Double, expirationDate: String?) {
         require(quantity > 0.0) { "addBatch needs a positive quantity, got $quantity" }
         val userId = currentUserProvider.userId.value
-        if (productDao.getProductById(productId, userId) == null) return
+        if (productDao.getProductRowById(productId, userId) == null) return
 
         val timestamp = now().toString()
         val batchId = insertBatch(productId, quantity, expirationDate, timestamp, userId)
