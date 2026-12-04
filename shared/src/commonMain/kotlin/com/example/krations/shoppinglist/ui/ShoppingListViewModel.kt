@@ -54,10 +54,21 @@ class ShoppingListViewModel(
         initialValue = ShoppingListUiState(),
     )
 
-    fun increaseQuantity(item: ShoppingListItem) =
+    /**
+     * raises the amount to buy; an item already bought is a record of what was picked up, so its
+     * amount is not stepped anymore
+     */
+    fun increaseQuantity(item: ShoppingListItem) {
+        if (item.isPurchased) return
         updateItem(item.copy(quantityNeeded = item.quantityNeeded + 1))
+    }
 
+    /**
+     * lowers the amount to buy, which stays at one, and does nothing on a bought item for the same
+     * reason as above
+     */
     fun decreaseQuantity(item: ShoppingListItem) {
+        if (item.isPurchased) return
         item.quantityNeeded.takeIf { it > 1 }?.let {
             updateItem(item.copy(quantityNeeded = it - 1))
         }
